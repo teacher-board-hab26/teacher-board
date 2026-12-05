@@ -142,9 +142,39 @@ const p=n=>String(n).padStart(2,'0');setInterval(()=>{if(!t0)return;const s=Math
 (function(){const b=document.getElementById('lv');let t=0,tm;b.onclick=()=>{if(!t){t=1;b.textContent='اضغط مرة ثانية للخروج';clearTimeout(tm);tm=setTimeout(()=>{t=0;b.textContent='🚪 خروج'},4000);return}
 try{localStorage.removeItem('last')}catch(e){}location.replace('/')}})();
 
+(function(){
+const load=src=>new Promise(r=>{const im=new Image();im.onload=()=>r(im);im.onerror=()=>r(null);im.src=src});
+async function pageCanvas(i){const p=pages[i];const W=Math.round(Math.min(1600,p.w*1.6)),H=Math.round(W*p.h/p.w);
+ const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);
+ if(p.bg){const im=await load(p.bg);if(im)x.drawImage(im,0,0,W,H)}
+ const k=document.createElement('canvas');k.width=W;k.height=H;const g=k.getContext('2d'),f=W/p.w;
+ p.strokes.forEach(s=>{g.save();g.globalCompositeOperation=s.e?'destination-out':'source-over';g.strokeStyle=s.c;g.lineWidth=s.s*f;g.lineCap=g.lineJoin='round';g.beginPath();const pt=s.p;g.moveTo(pt[0]*f,pt[1]*f);if(pt.length===2)g.lineTo(pt[0]*f+.1,pt[1]*f);for(let j=2;j<pt.length;j+=2)g.lineTo(pt[j]*f,pt[j+1]*f);g.stroke();g.restore()});
+ x.drawImage(k,0,0);return c}
+const b64=u8=>{let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s)};
+const fromB64=b=>{const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u};
+function pdf(list){const enc=new TextEncoder(),parts=[],offs=[];let len=0;const push=v=>{const b=typeof v==='string'?enc.encode(v):v;parts.push(b);len+=b.length};
+ const n=list.length;push('%PDF-1.4\n');offs[1]=len;push('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+ offs[2]=len;push('2 0 obj\n<< /Type /Pages /Count '+n+' /Kids ['+list.map((_,i)=>(3+3*i)+' 0 R').join(' ')+'] >>\nendobj\n');
+ list.forEach((it,i)=>{const pw=595,ph=Math.round(595*it.h/it.w*100)/100,a=3+3*i,c=a+1,m=a+2;
+  offs[a]=len;push(a+' 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+pw+' '+ph+'] /Resources << /XObject << /Im0 '+m+' 0 R >> >> /Contents '+c+' 0 R >>\nendobj\n');
+  const cs='q '+pw+' 0 0 '+ph+' 0 0 cm /Im0 Do Q';offs[c]=len;push(c+' 0 obj\n<< /Length '+cs.length+' >>\nstream\n'+cs+'\nendstream\nendobj\n');
+  offs[m]=len;push(m+' 0 obj\n<< /Type /XObject /Subtype /Image /Width '+it.w+' /Height '+it.h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+it.b.length+' >>\nstream\n');push(it.b);push('\nendstream\nendobj\n')});
+ const xr=len,N=3+3*n;let t='xref\n0 '+N+'\n0000000000 65535 f \n';for(let i=1;i<N;i++)t+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
+ push(t+'trailer\n<< /Size '+N+' /Root 1 0 R >>\nstartxref\n'+xr+'\n%%EOF');
+ const out=new Uint8Array(len);let o=0;parts.forEach(b=>{out.set(b,o);o+=b.length});return out}
+const inApp=()=>!!(window.AndroidApp&&AndroidApp.saveFile);
+function save(u8,name,mime){if(inApp()){AndroidApp.saveFile(b64(u8),name,mime);return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([u8],{type:mime}));a.download=name;document.body.append(a);a.click();setTimeout(()=>a.remove(),1000)}
+const st=t=>{$('st').textContent=t};
+async function allPages(){const list=[];for(let i=0;i<pages.length;i++){st('⏳ '+(i+1)+'/'+pages.length);const c=await pageCanvas(i);list.push({w:c.width,h:c.height,b:fromB64(c.toDataURL('image/jpeg',0.88).split(',')[1])})}return list}
+$('exp').onclick=async()=>{try{st('⏳ ...');const c=await pageCanvas(cur);save(fromB64(c.toDataURL('image/png').split(',')[1]),'page'+(cur+1)+'.png','image/png');if(!inApp())st('✅')}catch(e){st('⚠ تعذر التصدير')}};
+const e2=document.createElement('button');e2.id='exp2';e2.textContent='📑 PDF كل الصفحات';$('exp').textContent='🖼 صورة الصفحة';$('exp').parentNode.insertBefore(e2,$('exp').nextSibling);
+e2.onclick=async()=>{try{save(pdf(await allPages()),'board.pdf','application/pdf');if(!inApp())st('✅')}catch(e){st('⚠ تعذر التصدير')}};
+window.__pdfTest=async()=>b64(pdf(await allPages()));
+})();
 (function(){const bar=$('bar'),mb=document.createElement('button'),mp=document.createElement('div');mb.id='mb';mb.textContent='⋯';mb.style.fontWeight='bold';mp.id='mp';
-const L={exp:' تصدير',th:' المظهر',tg:' المحادثة'};
-['exp','th','tg','own','lv'].forEach(id=>{let e=$(id);if(!e)return;if(id==='file')e=e.closest('label');if(L[id])e.textContent=e.textContent+L[id];mp.append(e)});
+const L={th:' المظهر',tg:' المحادثة'};
+['exp','exp2','th','tg','own','lv'].forEach(id=>{let e=$(id);if(!e)return;if(id==='file')e=e.closest('label');if(L[id])e.textContent=e.textContent+L[id];mp.append(e)});
 document.body.append($('st'));bar.append(mb);bar.append(mp);
 const fix=()=>{mp.style.top=(bar.getBoundingClientRect().bottom+2)+'px'};
 mb.onclick=e=>{e.stopPropagation();fix();mp.classList.toggle('open')};
