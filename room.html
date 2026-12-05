@@ -34,6 +34,18 @@ html[data-th] #cf input{background:var(--btn);color:var(--tx);border-color:var(-
 html[data-th] #cf button{background:var(--ac)}
 html[data-th] .m b{color:var(--ac)}
 #tm{font-variant-numeric:tabular-nums;font-weight:bold;font-size:15px;padding:0 6px}
+
+#bar{flex-wrap:nowrap;overflow-x:auto;gap:2px;padding:3px 3px;scrollbar-width:none;position:relative}
+#bar::-webkit-scrollbar{display:none}
+#bar button,#bar label.b{padding:4px 4px;font-size:13px;border-radius:6px;flex:none;line-height:1.2}
+.sw{width:17px;height:17px;flex:none}#bar #pn{font-size:12px;flex:none}#tm{font-size:11px;padding:0 1px;flex:none}
+#cols{display:flex;gap:2px;flex:none}
+#mp{display:none;position:fixed;top:40px;inset-inline-end:6px;z-index:20;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 4px 16px #0005;padding:6px;width:190px;flex-direction:column;gap:5px}
+#mp.open{display:flex}
+#mp button,#mp label.b{width:100%;text-align:start;font-size:16px!important;padding:10px!important;display:block}
+html[data-th] #mp{background:var(--bar)!important;color:var(--tx)}
+#st{position:fixed;bottom:4px;inset-inline-start:6px;background:#000a;color:#fff!important;border-radius:10px;padding:2px 8px;font-size:12px;z-index:8;margin:0;pointer-events:none}
+#st:empty{display:none}
 </style><script>try{document.documentElement.dataset.th=localStorage.th||'light'}catch(e){document.documentElement.dataset.th='light'}</script></head><body><div id="app">
 <div id="bar">
 <span id="tm">⏱ 00:00</span><button id="th">🎨</button><button id="pen" class="on">✏️</button><button id="era">🧽</button>
@@ -121,4 +133,13 @@ b.onclick=()=>{const d=document.documentElement.dataset;const n=T[(T.indexOf(d.t
 const p=n=>String(n).padStart(2,'0');setInterval(()=>{if(!t0)return;const s=Math.max(0,Math.floor((Date.now()+off-t0)/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60);tm.textContent='⏱ '+(h?h+':':'')+p(m)+':'+p(s%60)},1000)})();
 (function(){const b=document.getElementById('lv');let t=0,tm;b.onclick=()=>{if(!t){t=1;b.textContent='اضغط مرة ثانية للخروج';clearTimeout(tm);tm=setTimeout(()=>{t=0;b.textContent='🚪 خروج'},4000);return}
 try{localStorage.removeItem('last')}catch(e){}location.replace('/')}})();
+
+(function(){const bar=$('bar'),mb=document.createElement('button'),mp=document.createElement('div');mb.id='mb';mb.textContent='⋯';mb.style.fontWeight='bold';mp.id='mp';
+const L={clr:' مسح الصفحة',exp:' تصدير',lk:' نسخ الرابط',th:' المظهر',blank:''};
+['blank','file','clr','exp','lk','th','own','lv'].forEach(id=>{let e=$(id);if(!e)return;if(id==='file')e=e.closest('label');if(L[id])e.textContent=e.textContent+L[id];mp.append(e)});
+document.body.append($('st'));bar.append(mb);bar.append(mp);
+const fix=()=>{mp.style.top=(bar.getBoundingClientRect().bottom+2)+'px'};
+mb.onclick=e=>{e.stopPropagation();fix();mp.classList.toggle('open')};
+mp.addEventListener('click',e=>{if(e.target.closest('#lv')||e.target.closest('label')||e.target.closest('input'))return;setTimeout(()=>mp.classList.remove('open'),50)});
+document.addEventListener('click',e=>{if(!e.target.closest('#mp')&&e.target!==mb)mp.classList.remove('open')});})();
 </script></body></html>
