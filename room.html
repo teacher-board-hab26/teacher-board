@@ -20,9 +20,23 @@ canvas{display:block;width:100%}#ink{position:absolute;inset:0;touch-action:none
 #nm{display:none;position:fixed;inset:0;background:#0008;align-items:center;justify-content:center;z-index:9}#nm div{background:#fff;padding:20px;border-radius:14px;width:min(90vw,320px);text-align:center}
 #nm input,#nm button{font-size:18px;padding:10px;width:100%;margin-top:10px;border-radius:8px;border:1px solid #cbd5e1}#nm button{background:#2563eb;color:#fff;border:0}
 #st{font-size:13px;color:#475569;margin-inline-start:auto}
-</style></head><body><div id="app">
+
+html[data-th]{--bg:#e2e8f0;--bar:#fff;--tx:#0f172a;--btn:#f8fafc;--bd:#cbd5e1;--ac:#2563eb}
+html[data-th=dark]{--bg:#0f172a;--bar:#1e293b;--tx:#e2e8f0;--btn:#334155;--bd:#475569;--ac:#38bdf8}
+html[data-th=green]{--bg:#dcfce7;--bar:#f0fdf4;--tx:#14532d;--btn:#bbf7d0;--bd:#86efac;--ac:#16a34a}
+html[data-th=purple]{--bg:#ede9fe;--bar:#f5f3ff;--tx:#3b0764;--btn:#ddd6fe;--bd:#c4b5fd;--ac:#7c3aed}
+html[data-th],html[data-th] body{background:var(--bg)!important;color:var(--tx)}
+html[data-th] #bar,html[data-th] #pp,html[data-th] #chat{background:var(--bar)!important;color:var(--tx)}
+html[data-th] #bar button:not(.on):not(.sw):not(#lv):not(#own),html[data-th] #bar label.b{background:var(--btn)!important;color:var(--tx)!important;border-color:var(--bd)!important}
+html[data-th] #bar button.on{background:var(--ac)!important}
+html[data-th] #st,html[data-th] #pn{color:var(--tx)!important}
+html[data-th] #cf input{background:var(--btn);color:var(--tx);border-color:var(--bd)}
+html[data-th] #cf button{background:var(--ac)}
+html[data-th] .m b{color:var(--ac)}
+#tm{font-variant-numeric:tabular-nums;font-weight:bold;font-size:15px;padding:0 6px}
+</style><script>try{document.documentElement.dataset.th=localStorage.th||'light'}catch(e){document.documentElement.dataset.th='light'}</script></head><body><div id="app">
 <div id="bar">
-<button id="pen" class="on">✏️</button><button id="era">🧽</button>
+<span id="tm">⏱ 00:00</span><button id="th">🎨</button><button id="pen" class="on">✏️</button><button id="era">🧽</button>
 <span id="cols"></span>
 <button id="sz">●</button><button id="undo">↩️</button><button id="clr">🗑️</button>
 <button id="prev">▶</button><span id="pn">1/1</span><button id="next">◀</button>
@@ -58,6 +72,7 @@ $('prev').onclick=()=>{if(cur>0){cur--;render()}};$('next').onclick=()=>{if(cur<
 const isOwn=!!localStorage['o_'+room];let ws,rt2;function conn(){clearTimeout(rt2);if(ws){ws.onclose=null;ws.onmessage=null;try{ws.close()}catch(e){}}ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/?room='+room+'&u='+encodeURIComponent(uid)+'&n='+encodeURIComponent(name)+(isOwn?'&o='+encodeURIComponent(localStorage['o_'+room]):''));
  ws.onclose=e=>{if(e.code===4403||e.code===4404||e.code===4405){const msg=e.code===4404?'⛔ تم إخراجك من الغرفة':e.code===4405?'⛔ أنهى المنظّم الغرفة':'⛔ انتهت الغرفة';$('st').textContent=msg;try{localStorage.removeItem('last')}catch(x){}setTimeout(()=>location.replace('/'),2500)}else{$('st').textContent='⚠ انقطع الاتصال';rt2=setTimeout(conn,2000)}};
  ws.onmessage=ev=>{const m=JSON.parse(ev.data);
+  if(m.t==='init'&&m.now){off=m.now-Date.now();t0=m.expires-(m.hours||4)*3600e3}
   if(m.t==='people'){showPeople(m.list)}
   else if(m.t==='init'){pages=m.pages;$('msgs').innerHTML='';m.chat.forEach(addMsg);$('st').textContent='👥 '+m.n;render()}
   else if(m.t==='count')$('st').textContent='👥 '+m.n;
@@ -67,7 +82,7 @@ const isOwn=!!localStorage['o_'+room];let ws,rt2;function conn(){clearTimeout(rt
   else if(m.t==='redraw'){pages[m.page].strokes=m.strokes;if(m.page===cur)render()}
   else if(m.t==='pages'){pages.push(...m.pages);if(m.first===pages.length-m.pages.length&&pages.length===m.pages.length+m.first&&m.pages.length&&mine){cur=m.first;mine=false}render()}
   else if(m.t==='chat'){addMsg(m.c);if(innerWidth<=700&&!$('chat').classList.contains('open'))$('tg').style.background='#fbbf24'}}};
-let mine=false;
+let mine=false,off=0,t0=0;
 const S=o=>ws.readyState===1&&ws.send(JSON.stringify(o));
 function addMsg(c){const d=document.createElement('div');d.className='m';const b=document.createElement('b');b.textContent=c.name+': ';d.append(b,document.createTextNode(c.text));$('msgs').append(d);$('msgs').scrollTop=1e9}
 $('cf').onsubmit=e=>{e.preventDefault();if($('ci').value.trim()){S({t:'chat',name,text:$('ci').value});$('ci').value=''}};
@@ -100,6 +115,10 @@ let armed=null,atm;function arm(k,btn,txt,fn){btn.onclick=()=>{if(armed!==k){arm
 window.showPeople=list=>{pp.innerHTML='';const end=document.createElement('button');end.textContent='⛔ إنهاء الغرفة للجميع';end.style.cssText='background:#dc2626;color:#fff;border:0;border-radius:8px;padding:10px;font-size:15px;font-weight:bold;width:100%;margin-bottom:8px';arm('end',end,'⛔ إنهاء الغرفة للجميع',()=>S({t:'end'}));pp.append(end);
 list.forEach(p=>{const r=document.createElement('div');r.style.cssText='display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-top:1px solid #e2e8f0';const n=document.createElement('span');n.textContent=(p.owner?'👑 ':'👤 ')+p.name;r.append(n);if(!p.owner){const k=document.createElement('button');k.textContent='إخراج';k.style.cssText='background:#fee2e2;border:1px solid #fca5a5;border-radius:8px;padding:6px 12px;font-size:15px';arm('k'+p.id,k,'إخراج',()=>S({t:'kick',id:p.id}));r.append(k)}pp.append(r)})}}
 else window.showPeople=()=>{};
+
+(function(){const T=['light','dark','green','purple'],N={light:'فاتح',dark:'داكن',green:'أخضر',purple:'بنفسجي'};const b=document.getElementById('th'),tm=document.getElementById('tm');
+b.onclick=()=>{const d=document.documentElement.dataset;const n=T[(T.indexOf(d.th)+1)%T.length];d.th=n;try{localStorage.th=n}catch(e){}$('st').textContent='🎨 '+N[n]};
+const p=n=>String(n).padStart(2,'0');setInterval(()=>{if(!t0)return;const s=Math.max(0,Math.floor((Date.now()+off-t0)/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60);tm.textContent='⏱ '+(h?h+':':'')+p(m)+':'+p(s%60)},1000)})();
 (function(){const b=document.getElementById('lv');let t=0,tm;b.onclick=()=>{if(!t){t=1;b.textContent='اضغط مرة ثانية للخروج';clearTimeout(tm);tm=setTimeout(()=>{t=0;b.textContent='🚪 خروج'},4000);return}
 try{localStorage.removeItem('last')}catch(e){}location.replace('/')}})();
 </script></body></html>
