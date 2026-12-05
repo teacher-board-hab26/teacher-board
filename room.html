@@ -54,6 +54,7 @@ html[data-th] #mp{background:var(--bar)!important;color:var(--tx)}
 #cp.open{display:flex}#cp #cols{display:flex;gap:10px;flex-wrap:wrap}#cp .sw{width:32px;height:32px}
 html[data-th] #cp{background:var(--bar)!important}
 @media(max-width:700px){#stage{padding:0}#wrap{box-shadow:none}}
+#callb.on{background:#16a34a!important;color:#fff}
 </style><script>try{document.documentElement.dataset.th=localStorage.th||'light'}catch(e){document.documentElement.dataset.th='light'}</script></head><body><div id="app">
 <div id="bar">
 <span id="tm">⏱ 00:00</span><button id="th">🎨</button><button id="pen" class="on">✏️</button><button id="era">🧽</button>
@@ -92,6 +93,8 @@ $('prev').onclick=()=>{if(cur>0){cur--;render()}};$('next').onclick=()=>{if(cur<
 const isOwn=!!localStorage['o_'+room];let ws,rt2;function conn(){clearTimeout(rt2);if(ws){ws.onclose=null;ws.onmessage=null;try{ws.close()}catch(e){}}ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/?room='+room+'&u='+encodeURIComponent(uid)+'&n='+encodeURIComponent(name)+(isOwn?'&o='+encodeURIComponent(localStorage['o_'+room]):''));
  ws.onclose=e=>{if(e.code===4403||e.code===4404||e.code===4405){const msg=e.code===4404?'⛔ تم إخراجك من الغرفة':e.code===4405?'⛔ أنهى المنظّم الغرفة':'⛔ انتهت الغرفة';$('st').textContent=msg;try{localStorage.removeItem('last')}catch(x){}setTimeout(()=>location.replace('/'),2500)}else{$('st').textContent='⚠ انقطع الاتصال';rt2=setTimeout(conn,2000)}};
  ws.onmessage=ev=>{const m=JSON.parse(ev.data);
+  if(m.t==='init'&&window.__setMe)window.__setMe(m.me);
+  if(m.t==='rtc'||m.t==='callstate'||m.t==='callfull'){window.__call&&window.__call(m);return}
   if(m.t==='init'&&m.now){off=m.now-Date.now();t0=m.expires-(m.hours||4)*3600e3}
   if(m.t==='people'){showPeople(m.list)}
   else if(m.t==='init'){pages=m.pages;$('msgs').innerHTML='';m.chat.forEach(addMsg);$('st').textContent='👥 '+m.n;render()}
@@ -193,4 +196,62 @@ const mb=$('mb'),tg=$('tg');const sync=()=>mb.classList.toggle('dot',!!tg.style.
 (function(){const bl=$('blank'),cl=$('clr'),bar=$('bar');bl.textContent='📄＋';bl.title='صفحة جديدة';bar.insertBefore(bl,$('next').nextSibling);bar.insertBefore(cl,$('undo').nextSibling);
 let t=0,tm;cl.addEventListener('click',e=>{if(!t){e.stopImmediatePropagation();e.preventDefault();t=1;cl.textContent='مسح؟';cl.style.background='#fecaca';cl.style.setProperty('background','#fecaca','important');tm=setTimeout(()=>{t=0;cl.textContent='🗑️';cl.style.removeProperty('background')},3000);return}
 t=0;clearTimeout(tm);cl.textContent='🗑️';cl.style.removeProperty('background')},true);})();
+(function(){
+const MAXV=2;let inCall=false,local=null,vtrack=null,muted=false,list=[],ice=null,me=null;const pcs=new Map();
+const bar=$('bar'),cb=document.createElement('button');cb.id='callb';cb.textContent='📞';cb.title='مكالمة';bar.insertBefore(cb,bar.firstChild);
+const pan=document.createElement('div');pan.id='callp';pan.style.cssText='display:none;position:fixed;top:44px;inset-inline-start:6px;z-index:15;background:#0f172ae6;color:#fff;border-radius:12px;padding:6px;max-width:min(94vw,360px);font-size:14px';
+pan.innerHTML='<div id="cbtn" style="display:flex;gap:6px;justify-content:center"></div><div id="cvs" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;justify-content:center"></div><div id="cnm" style="text-align:center;margin-top:4px;font-size:13px"></div>';
+document.body.append(pan);
+const mk=(t,f,c)=>{const b=document.createElement('button');b.textContent=t;b.style.cssText='border:0;border-radius:10px;padding:10px 14px;font-size:18px;background:'+(c||'#334155')+';color:#fff';b.onclick=f;$('cbtn').append(b);return b};
+const bm=mk('🎤',()=>{muted=!muted;if(local)local.getAudioTracks().forEach(t=>t.enabled=!muted);bm.textContent=muted?'🔇':'🎤';bm.style.background=muted?'#dc2626':'#334155'});
+const bv=mk('📷',()=>toggleVideo());bv.textContent='📷';
+const be=mk('📵 إنهاء',()=>leave(),'#dc2626');be.style.fontSize='15px';
+const msg=t=>{$('st').textContent=t;setTimeout(()=>{if($('st').textContent===t)$('st').textContent=''},3500)};
+async function getIce(){if(ice)return ice;try{const r=await fetch('/api/ice?room='+room);ice=(await r.json()).iceServers}catch(e){ice=[{urls:'stun:stun.l.google.com:19302'}]}return ice}
+cb.onclick=()=>{if(inCall){pan.style.display=pan.style.display==='none'?'block':'none';return}join()};
+async function join(){
+ if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){msg('⚠ المكالمات غير مدعومة');return}
+ try{local=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}catch(e){msg('⚠ لازم تسمح باستخدام المايك');return}
+ await getIce();inCall=true;muted=false;bm.textContent='🎤';bm.style.background='#334155';cb.classList.add('on');pan.style.display='block';S({t:'calljoin'});upd()}
+function leave(){inCall=false;S({t:'callleave'});for(const id of [...pcs.keys()])drop(id);if(local){local.getTracks().forEach(t=>t.stop());local=null}if(vtrack){vtrack.stop();vtrack=null}
+ cb.classList.remove('on');pan.style.display='none';bv.style.background='#334155'}
+function drop(id){const p=pcs.get(id);if(!p)return;pcs.delete(id);try{p.pc.close()}catch(e){}p.el.remove();p.au.remove()}
+function peer(id){let p=pcs.get(id);if(p)return p;
+ const pc=new RTCPeerConnection({iceServers:ice||[]});p={pc,polite:String(me)>String(id),making:false,ignore:false,pend:[]};
+ const el=document.createElement('video');el.autoplay=true;el.playsInline=true;el.muted=true;el.style.cssText='width:150px;border-radius:8px;background:#000;display:none';
+ const au=document.createElement('audio');au.autoplay=true;document.body.append(au);$('cvs').append(el);p.el=el;p.au=au;
+ const show=()=>{const s=el.srcObject;el.style.display=s&&s.getVideoTracks().some(t=>t.readyState==='live'&&!t.muted)?'block':'none'};
+ pc.ontrack=e=>{const st=e.streams[0]||new MediaStream([e.track]);au.srcObject=st;el.srcObject=st;au.play&&au.play().catch(()=>{});
+  e.track.onmute=show;e.track.onunmute=show;e.track.onended=show;st.onremovetrack=show;show()};
+ pc.onicecandidate=e=>{if(e.candidate)S({t:'rtc',to:id,d:{c:e.candidate}})};
+ pc.onnegotiationneeded=async()=>{try{p.making=true;await pc.setLocalDescription();S({t:'rtc',to:id,d:{s:pc.localDescription}})}catch(e){}finally{p.making=false}};
+ pc.oniceconnectionstatechange=()=>{if(pc.iceConnectionState==='failed'){try{pc.restartIce()}catch(e){}}};
+ pc.onconnectionstatechange=()=>upd();
+ if(local)local.getTracks().forEach(t=>pc.addTrack(t,local));
+ if(vtrack)pc.addTrack(vtrack,local);
+ pcs.set(id,p);return p}
+async function onRtc(from,d){if(!inCall)return;const p=peer(from),pc=p.pc;
+ try{if(d.s){const col=d.s.type==='offer'&&(p.making||pc.signalingState!=='stable');p.ignore=!p.polite&&col;if(p.ignore)return;
+   await pc.setRemoteDescription(d.s);if(d.s.type==='offer'){await pc.setLocalDescription();S({t:'rtc',to:from,d:{s:pc.localDescription}})}}
+  else if(d.c){try{await pc.addIceCandidate(d.c)}catch(e){if(!p.ignore)throw e}}}catch(e){}}
+async function toggleVideo(){if(!inCall)return;
+ if(vtrack){for(const p of pcs.values())p.pc.getSenders().forEach(s=>{if(s.track===vtrack)try{p.pc.removeTrack(s)}catch(e){}});vtrack.stop();vtrack=null;bv.style.background='#334155';return}
+ if(list.length>MAXV){msg('الفيديو للمكالمات من شخصين فقط');return}
+ try{const s=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:480},height:{ideal:360},frameRate:{ideal:15}}});vtrack=s.getVideoTracks()[0];
+  for(const p of pcs.values())p.pc.addTrack(vtrack,local);bv.style.background='#16a34a';
+  vtrack.onended=()=>{vtrack=null;bv.style.background='#334155'}}catch(e){msg('⚠ لازم تسمح باستخدام الكاميرا')}}
+function upd(){$('cnm').textContent=inCall?'👥 '+list.map(x=>x.name).join('، '):'';
+ if(inCall&&list.length>MAXV&&vtrack)toggleVideo()}
+window.__call=m=>{
+ if(m.t==='callfull'){msg('⚠ المكالمة ممتلئة (6)');if(inCall)leave();return}
+ if(m.t==='rtc'){onRtc(m.from,m.d);return}
+ if(m.t==='callstate'){list=m.list;cb.style.background=list.length&&!inCall?'#bbf7d0':'';
+  if(!inCall)return;
+  if(!list.some(x=>x.id===me)){S({t:'calljoin'});return}
+  const ids=new Set(list.map(x=>x.id));for(const id of [...pcs.keys()])if(!ids.has(id))drop(id);
+  for(const x of list)if(x.id!==me)peer(x.id);upd()}};
+window.__setMe=v=>{me=v};
+addEventListener('pagehide',()=>{if(inCall)S({t:'callleave'})});
+})();
+
 </script></body></html>
