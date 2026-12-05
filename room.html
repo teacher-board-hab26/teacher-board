@@ -1,6 +1,8 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="manifest" href="/manifest.webmanifest"><title>سبورة</title>
 <style>
+<link rel="manifest" href="/manifest.webmanifest"><title>سبورة</title>
+<style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;font-family:system-ui,sans-serif;background:#e2e8f0;overscroll-behavior:none}
 #app{display:flex;flex-direction:column;height:100%}
 #bar{display:flex;gap:6px;padding:6px;background:#fff;align-items:center;flex-wrap:wrap;box-shadow:0 1px 4px #0003}
@@ -55,6 +57,7 @@ let ws;function conn(){ws=new WebSocket((location.protocol==='https:'?'wss://':'
   if(m.t==='init'){pages=m.pages;$('msgs').innerHTML='';m.chat.forEach(addMsg);$('st').textContent='👥 '+m.n;render()}
   else if(m.t==='count')$('st').textContent='👥 '+m.n;
   else if(m.t==='stroke'){pages[m.page].strokes.push(m.s);if(m.page===cur)stroke(m.s)}
+  else if(m.t==='seg'){if(m.page===cur)stroke(m.s)}
   else if(m.t==='clear'){pages[m.page].strokes=[];if(m.page===cur)render()}
   else if(m.t==='redraw'){pages[m.page].strokes=m.strokes;if(m.page===cur)render()}
   else if(m.t==='pages'){pages.push(...m.pages);if(m.first===pages.length-m.pages.length&&pages.length===m.pages.length+m.first&&m.pages.length&&mine){cur=m.first;mine=false}render()}
@@ -66,8 +69,8 @@ $('cf').onsubmit=e=>{e.preventDefault();if($('ci').value.trim()){S({t:'chat',nam
 $('tg').onclick=()=>{$('chat').classList.toggle('open');$('tg').style.background=''};
 let drawing=null;
 function pos(e){const r=ink.getBoundingClientRect();const p=pages[cur];return [Math.round((e.clientX-r.left)/r.width*p.w*10)/10,Math.round((e.clientY-r.top)/r.height*p.h*10)/10]}
-ink.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&!e.isPrimary)return;ink.setPointerCapture(e.pointerId);drawing={c:color,s:size,e:erase,p:pos(e)};stroke(drawing)});
-ink.addEventListener('pointermove',e=>{if(!drawing)return;const q=pos(e);const pp=drawing.p;const seg={c:drawing.c,s:drawing.s,e:drawing.e,p:[pp[pp.length-2],pp[pp.length-1],...q]};stroke(seg);drawing.p.push(...q)});
+ink.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&!e.isPrimary)return;ink.setPointerCapture(e.pointerId);drawing={c:color,s:size,e:erase,p:pos(e),sent:2,t:0};stroke(drawing)});
+ink.addEventListener('pointermove',e=>{if(!drawing)return;const q=pos(e);const pp=drawing.p;const seg={c:drawing.c,s:drawing.s,e:drawing.e,p:[pp[pp.length-2],pp[pp.length-1],...q]};stroke(seg);drawing.p.push(...q);const nw=performance.now();if(nw-drawing.t>=40){const d=drawing;S({t:'seg',page:cur,c:d.c,s:d.s,e:d.e,p:d.p.slice(Math.max(0,d.sent-2))});d.sent=d.p.length;d.t=nw}});
 const end=()=>{if(!drawing)return;const s=drawing;drawing=null;pages[cur].strokes.push(s);S({t:'stroke',page:cur,...s})};
 ink.addEventListener('pointerup',end);ink.addEventListener('pointercancel',end);
 $('undo').onclick=()=>S({t:'undo',page:cur});$('clr').onclick=()=>confirm('مسح الصفحة؟')&&S({t:'clear',page:cur});
