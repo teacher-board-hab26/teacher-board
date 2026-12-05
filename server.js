@@ -18,6 +18,7 @@ const server=http.createServer((req,res)=>{
       rooms.set(token,{expires:Date.now()+ROOM_HOURS*3600e3,pages:[{w:1000,h:700,bg:null,strokes:[]}],chat:[],clients:new Set()});
       send(res,200,JSON.stringify({token,url:'/r/'+token,expiresInHours:ROOM_HOURS}));});
     return;}
+  if(u.pathname==='/.well-known/assetlinks.json')return send(res,200,JSON.stringify([{relation:['delegate_permission/common.handle_all_urls'],target:{namespace:'android_app',package_name:'com.teacherboard.app',sha256_cert_fingerprints:['37:DE:36:DA:EB:E9:DE:6C:82:0C:B6:E1:14:76:04:60:91:FD:74:55:5A:4F:78:B4:B1:84:D2:B4:B4:BC:1A:44']}}]));
   if(u.pathname.startsWith('/r/')){const r=rooms.get(u.pathname.slice(3));
     if(!r||r.expires<Date.now())return send(res,404,'<meta charset=utf-8><body style="font-family:sans-serif;text-align:center;padding:3em">الرابط غير صالح أو انتهى<br>Invalid or expired link','text/html;charset=utf-8');
     return serveFile(res,path.join(__dirname,'room.html'));}
