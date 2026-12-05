@@ -54,8 +54,8 @@ function render(){const p=pages[cur];if(!p)return;const sc=Math.min(2,Math.max(1
  if(p.bg){let im=imgs[cur];if(im&&im.src===p.bg&&im.complete)bx.drawImage(im,0,0,bg.width,bg.height);else{im=new Image();im.src=p.bg;imgs[cur]=im;im.onload=()=>{if(pages[cur]===p)bx.drawImage(im,0,0,bg.width,bg.height)}}}
  p.strokes.forEach(stroke);$('pn').textContent=(cur+1)+'/'+pages.length}
 $('prev').onclick=()=>{if(cur>0){cur--;render()}};$('next').onclick=()=>{if(cur<pages.length-1){cur++;render()}};
-let ws;function conn(){ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/?room='+room);
- ws.onclose=e=>{$('st').textContent=e.code===4403?'⛔ انتهت الغرفة':'⚠ انقطع الاتصال';if(e.code!==4403)setTimeout(conn,2000)};
+let ws,rt2;function conn(){clearTimeout(rt2);if(ws){ws.onclose=null;ws.onmessage=null;try{ws.close()}catch(e){}}ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/?room='+room);
+ ws.onclose=e=>{$('st').textContent=e.code===4403?'⛔ انتهت الغرفة':'⚠ انقطع الاتصال';if(e.code!==4403)rt2=setTimeout(conn,2000)};
  ws.onmessage=ev=>{const m=JSON.parse(ev.data);
   if(m.t==='init'){pages=m.pages;$('msgs').innerHTML='';m.chat.forEach(addMsg);$('st').textContent='👥 '+m.n;render()}
   else if(m.t==='count')$('st').textContent='👥 '+m.n;
@@ -87,6 +87,7 @@ $('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('st').text
  else{const im=new Image();im.src=URL.createObjectURL(f);await im.decode();const sc=Math.min(1,1400/im.width);const c=document.createElement('canvas');c.width=im.width*sc;c.height=im.height*sc;c.getContext('2d').drawImage(im,0,0,c.width,c.height);out.push({w:1000,h:Math.round(1000*c.height/c.width),bg:c.toDataURL('image/jpeg',.8)})}
  mine=true;S({t:'addpages',pages:out})}catch(err){alert('تعذر فتح الملف')}$('st').textContent='';e.target.value=''};
 $('exp').onclick=()=>{const c=document.createElement('canvas');c.width=ink.width;c.height=ink.height;const x=c.getContext('2d');x.drawImage(bg,0,0);x.drawImage(ink,0,0);const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download='page'+(cur+1)+'.png';a.click()};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&name)conn()});addEventListener('online',()=>{if(name)conn()});addEventListener('pageshow',e=>{if(e.persisted&&name)conn()});
 function ask(){if(name){conn();return}$('nm').style.display='flex';$('nok').onclick=()=>{if($('nin').value.trim()){name=localStorage.nm=$('nin').value.trim();$('nm').style.display='none';conn()}}}
 addEventListener('resize',()=>pages.length&&render());ask();
 </script></body></html>
