@@ -39,11 +39,11 @@ wss.on('connection',(ws,req)=>{
   bc({t:'count',n:room.clients.size});
   ws.on('message',d=>{let m;try{m=JSON.parse(d)}catch{return}
     const pg=room.pages[m.page];
-    if(m.t==='stroke'&&pg){const s={c:String(m.c).slice(0,9),s:+m.s||3,e:!!m.e,p:m.p.slice(0,20000)};pg.strokes.push(s);bc({t:'stroke',page:m.page,s},ws)}
+    if(m.t==='stroke'&&pg){const s={c:String(m.c).slice(0,9),s:+m.s||3,e:!!m.e,p:m.p.slice(0,20000),u:String(m.u||'').slice(0,20)};pg.strokes.push(s);bc({t:'stroke',page:m.page,s},ws)}
     else if(m.t==='seg'&&pg&&Array.isArray(m.p)){bc({t:'seg',page:m.page,s:{c:String(m.c).slice(0,9),s:+m.s||3,e:!!m.e,p:m.p.slice(0,2000).map(Number)}},ws)}
     else if(m.t==='chat'){const c={name:String(m.name||'').slice(0,20),text:String(m.text||'').slice(0,1000),ts:Date.now()};room.chat.push(c);if(room.chat.length>500)room.chat.shift();bc({t:'chat',c})}
     else if(m.t==='clear'&&pg){pg.strokes=[];bc({t:'clear',page:m.page})}
-    else if(m.t==='undo'&&pg){pg.strokes.pop();bc({t:'redraw',page:m.page,strokes:pg.strokes})}
+    else if(m.t==='undo'&&pg){const i=pg.strokes.map(x=>x.u).lastIndexOf(String(m.u||'').slice(0,20));if(i>=0)pg.strokes.splice(i,1);bc({t:'redraw',page:m.page,strokes:pg.strokes})}
     else if(m.t==='addpages'&&Array.isArray(m.pages)&&m.pages.length<=100){const first=room.pages.length;for(const p of m.pages)room.pages.push({w:+p.w,h:+p.h,bg:p.bg,strokes:[]});bc({t:'pages',pages:room.pages.slice(first),first})}
     else if(m.t==='addblank'){room.pages.push({w:1000,h:1414,bg:null,strokes:[]});bc({t:'pages',pages:room.pages.slice(-1),first:room.pages.length-1})}
   });
