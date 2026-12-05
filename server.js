@@ -16,7 +16,7 @@ const server=http.createServer((req,res)=>{
     req.on('end',()=>{let j={};try{j=JSON.parse(b)}catch{}
       if(typeof j.key!=='string'||!j.key||!KEYS.includes(j.key))return send(res,403,'{"error":"bad key"}');
       const token=crypto.randomBytes(16).toString('base64url');
-      const owner=crypto.randomBytes(16).toString('base64url');rooms.set(token,{owner,banned:new Set(),expires:Date.now()+ROOM_HOURS*3600e3,pages:[{w:1000,h:1414,bg:null,strokes:[]}],chat:[],clients:new Set()});
+      const owner=crypto.randomBytes(16).toString('base64url');rooms.set(token,{owner,banned:new Set(),expires:Date.now()+ROOM_HOURS*3600e3,pages:[{w:1000,h:2100,bg:null,strokes:[]}],chat:[],clients:new Set()});
       send(res,200,JSON.stringify({token,owner,url:'/r/'+token,expiresInHours:ROOM_HOURS}));});
     return;}
   if(u.pathname==='/.well-known/assetlinks.json')return send(res,200,JSON.stringify([{relation:['delegate_permission/common.handle_all_urls'],target:{namespace:'android_app',package_name:'com.teacherboard.app',sha256_cert_fingerprints:['37:DE:36:DA:EB:E9:DE:6C:82:0C:B6:E1:14:76:04:60:91:FD:74:55:5A:4F:78:B4:B1:84:D2:B4:B4:BC:1A:44']}}]));
@@ -53,7 +53,7 @@ wss.on('connection',(ws,req)=>{
     else if(m.t==='clear'&&pg){pg.strokes=[];bc({t:'clear',page:m.page})}
     else if(m.t==='undo'&&pg){const i=pg.strokes.map(x=>x.u).lastIndexOf(String(m.u||'').slice(0,20));if(i>=0)pg.strokes.splice(i,1);bc({t:'redraw',page:m.page,strokes:pg.strokes})}
     else if(m.t==='addpages'&&Array.isArray(m.pages)&&m.pages.length<=100){const first=room.pages.length;for(const p of m.pages)room.pages.push({w:+p.w,h:+p.h,bg:p.bg,strokes:[]});bc({t:'pages',pages:room.pages.slice(first),first})}
-    else if(m.t==='addblank'){room.pages.push({w:1000,h:1414,bg:null,strokes:[]});bc({t:'pages',pages:room.pages.slice(-1),first:room.pages.length-1})}
+    else if(m.t==='addblank'){room.pages.push({w:1000,h:2100,bg:null,strokes:[]});bc({t:'pages',pages:room.pages.slice(-1),first:room.pages.length-1})}
   });
   ws.on('close',()=>{room.clients.delete(ws);bc({t:'count',n:room.clients.size});people()});
 });
