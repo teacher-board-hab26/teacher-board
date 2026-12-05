@@ -8,6 +8,14 @@ const rooms=new Map(); // token -> {expires,pages,chat,clients}
 const MIME={'.html':'text/html;charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.svg':'image/svg+xml'};
 function send(res,code,body,type='application/json'){res.writeHead(code,{'Content-Type':type,'Cache-Control':'no-store'});res.end(body)}
 function serveFile(res,f){fs.readFile(f,(e,d)=>e?send(res,404,'not found','text/plain'):send(res,200,d,MIME[path.extname(f)]||'application/octet-stream'))}
+const STUN=[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun.cloudflare.com:3478']}];
+let iceCache=null,iceAt=0;
+async function getIce(){const app=process.env.METERED_APP,key=process.env.METERED_KEY;
+  if(!app||!key)return STUN;
+  if(iceCache&&Date.now()-iceAt<600e3)return iceCache;
+  const r=await fetch('https://'+encodeURIComponent(app)+'.metered.live/api/v1/turn/credentials?apiKey='+encodeURIComponent(key),{signal:AbortSignal.timeout(4000)});
+  if(!r.ok)return iceCache||STUN;const j=await r.json();if(!Array.isArray(j))return iceCache||STUN;
+  iceCache=[STUN[0],...j.map(x=>({urls:x.urls,username:x.username,credential:x.credential}))];iceAt=Date.now();return iceCache}
 const pdfDir=path.join(__dirname,'node_modules/pdfjs-dist/build');
 const server=http.createServer((req,res)=>{
   const u=new URL(req.url,'http://x');
@@ -19,6 +27,8 @@ const server=http.createServer((req,res)=>{
       const owner=crypto.randomBytes(16).toString('base64url');rooms.set(token,{owner,banned:new Set(),expires:Date.now()+ROOM_HOURS*3600e3,pages:[{w:1000,h:2100,bg:null,strokes:[]}],chat:[],clients:new Set()});
       send(res,200,JSON.stringify({token,owner,url:'/r/'+token,expiresInHours:ROOM_HOURS}));});
     return;}
+  if(u.pathname==='/api/ice'){const r=rooms.get(u.searchParams.get('room'));if(!r||r.expires<Date.now())return send(res,403,'{"error":"denied"}');
+    getIce().then(l=>send(res,200,JSON.stringify({iceServers:l})),()=>send(res,200,JSON.stringify({iceServers:STUN})));return;}
   if(u.pathname==='/.well-known/assetlinks.json')return send(res,200,JSON.stringify([{relation:['delegate_permission/common.handle_all_urls'],target:{namespace:'android_app',package_name:'com.teacherboard.app',sha256_cert_fingerprints:['37:DE:36:DA:EB:E9:DE:6C:82:0C:B6:E1:14:76:04:60:91:FD:74:55:5A:4F:78:B4:B1:84:D2:B4:B4:BC:1A:44']}}]));
   if(u.pathname.startsWith('/r/')){const r=rooms.get(u.pathname.slice(3));
     if(!r||r.expires<Date.now())return send(res,404,'<meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><body style="font-family:sans-serif;text-align:center;padding:3em">الرابط غير صالح أو انتهى<br>Invalid or expired link<br><br><a href="/" style="display:inline-block;font-size:20px;padding:14px 28px;background:#16a34a;color:#fff;border-radius:12px;text-decoration:none;font-weight:bold">الرئيسية / غرفة جديدة</a><script>setTimeout(function(){location.replace("/")},6000)</script>','text/html;charset=utf-8');
@@ -42,9 +52,13 @@ wss.on('connection',(ws,req)=>{
   const people=()=>{if(!room.clients.size)return;const m=JSON.stringify({t:'people',list:[...room.clients].map(c=>({id:c.cid,name:c.pname,owner:c.owner}))});for(const c of room.clients)if(c.owner&&c.readyState===1)c.send(m)};
   const bc=(m,except)=>{const s=JSON.stringify(m);for(const c of room.clients)if(c!==except&&c.readyState===1)c.send(s)};
   ws.send(JSON.stringify({t:'init',pages:room.pages,chat:room.chat,expires:room.expires,now:Date.now(),hours:ROOM_HOURS,n:room.clients.size,owner:ws.owner,me:ws.cid}));
-  bc({t:'count',n:room.clients.size});people();
+  const callst=()=>bc({t:'callstate',list:[...room.clients].filter(c=>c.incall).map(c=>({id:c.cid,name:c.pname}))});
+  bc({t:'count',n:room.clients.size});people();callst();
   ws.on('message',d=>{let m;try{m=JSON.parse(d)}catch{return}
     const pg=room.pages[m.page];
+    if(m.t==='rtc'){const to=[...room.clients].find(c=>c.cid===m.to&&c.incall);if(ws.incall&&to&&to.readyState===1&&m.d&&JSON.stringify(m.d).length<20000)to.send(JSON.stringify({t:'rtc',from:ws.cid,d:m.d}));return}
+    if(m.t==='calljoin'){if(ws.incall)return;const n=[...room.clients].filter(c=>c.incall).length;if(n>=6){ws.send(JSON.stringify({t:'callfull'}));return}ws.incall=true;callst();return}
+    if(m.t==='callleave'){ws.incall=false;callst();return}
     if(m.t==='end'){if(!ws.owner)return;for(const c of [...room.clients])c.close(4405,'ended');rooms.delete(token);return}
     if(m.t==='kick'){if(!ws.owner)return;for(const c of [...room.clients])if(c.cid===m.id&&!c.owner){room.banned.add(c.uid);c.close(4404,'kicked')}return}
     if(m.t==='stroke'&&pg){const s={c:String(m.c).slice(0,9),s:+m.s||3,e:!!m.e,p:m.p.slice(0,20000),u:String(m.u||'').slice(0,20)};pg.strokes.push(s);bc({t:'stroke',page:m.page,s},ws)}
@@ -55,7 +69,7 @@ wss.on('connection',(ws,req)=>{
     else if(m.t==='addpages'&&Array.isArray(m.pages)&&m.pages.length<=100){const first=room.pages.length;for(const p of m.pages)room.pages.push({w:+p.w,h:+p.h,bg:p.bg,strokes:[]});bc({t:'pages',pages:room.pages.slice(first),first})}
     else if(m.t==='addblank'){room.pages.push({w:1000,h:2100,bg:null,strokes:[]});bc({t:'pages',pages:room.pages.slice(-1),first:room.pages.length-1})}
   });
-  ws.on('close',()=>{room.clients.delete(ws);bc({t:'count',n:room.clients.size});people()});
+  ws.on('close',()=>{room.clients.delete(ws);ws.incall=false;callst();bc({t:'count',n:room.clients.size});people()});
 });
 setInterval(()=>{for(const [k,r] of rooms)if(r.expires<Date.now()){for(const c of r.clients)c.close(4403,'expired');rooms.delete(k)}},60000);
 console.log('key vars:',Object.entries(process.env).filter(([k])=>/^TEACHER_KEY/.test(k)).map(([k,v])=>k+'='+v.length+(/^\w+$/.test(v)?'':'(nonword)')).join(' '));
