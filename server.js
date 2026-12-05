@@ -2,6 +2,7 @@ const http=require('http'),fs=require('fs'),path=require('path'),crypto=require(
 const {WebSocketServer}=require('ws');
 const PORT=process.env.PORT||3000;
 const TEACHER_KEY=process.env.TEACHER_KEY||crypto.randomBytes(6).toString('hex');
+const KEYS=Object.entries(process.env).filter(([k,v])=>(k==='TEACHER_KEY'||/^TEACHER_KEY_/.test(k))&&v).map(([k,v])=>v);if(!KEYS.includes(TEACHER_KEY))KEYS.push(TEACHER_KEY);
 const ROOM_HOURS=+(process.env.ROOM_HOURS||4);
 const rooms=new Map(); // token -> {expires,pages,chat,clients}
 const MIME={'.html':'text/html;charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.svg':'image/svg+xml'};
@@ -13,7 +14,7 @@ const server=http.createServer((req,res)=>{
   if(req.method==='POST'&&u.pathname==='/api/rooms'){
     let b='';req.on('data',c=>{b+=c;if(b.length>1e4)req.destroy()});
     req.on('end',()=>{let j={};try{j=JSON.parse(b)}catch{}
-      if(j.key!==TEACHER_KEY)return send(res,403,'{"error":"bad key"}');
+      if(typeof j.key!=='string'||!j.key||!KEYS.includes(j.key))return send(res,403,'{"error":"bad key"}');
       const token=crypto.randomBytes(16).toString('base64url');
       rooms.set(token,{expires:Date.now()+ROOM_HOURS*3600e3,pages:[{w:1000,h:1414,bg:null,strokes:[]}],chat:[],clients:new Set()});
       send(res,200,JSON.stringify({token,url:'/r/'+token,expiresInHours:ROOM_HOURS}));});
