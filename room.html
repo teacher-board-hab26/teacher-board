@@ -4,6 +4,7 @@
 <link rel="manifest" href="/manifest.webmanifest"><title>سبورة</title>
 <style>
 <link rel="manifest" href="/manifest.webmanifest"><title>سبورة</title>
+<link rel="manifest" href="/manifest.webmanifest"><title>سبورة</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;font-family:system-ui,sans-serif;background:#e2e8f0;overscroll-behavior:none}
 #app{display:flex;flex-direction:column;height:100%}
@@ -31,7 +32,7 @@ canvas{display:block;width:100%}#ink{position:absolute;inset:0;touch-action:none
 <button id="sz">●</button><button id="undo">↩️</button><button id="clr">🗑️</button>
 <button id="prev">▶</button><span id="pn">1/1</span><button id="next">◀</button>
 <button id="blank">＋ صفحة</button><label class="b">📎 PDF/صورة<input id="file" type="file" accept="application/pdf,image/*" hidden></label>
-<button id="exp">⬇️</button><button id="tg">💬</button><span id="st"></span></div>
+<button id="exp">⬇️</button><button id="lk">🔗</button><button id="tg">💬</button><span id="st"></span></div>
 <div id="main"><div id="stage"><div id="wrap"><canvas id="bg"></canvas><canvas id="ink"></canvas></div></div>
 <div id="chat"><div id="msgs"></div><form id="cf"><input id="ci" placeholder="اكتب رسالة..." autocomplete="off"><button>إرسال</button></form></div></div></div>
 <div id="nm"><div><h3>اسمك؟</h3><input id="nin" maxlength="20"><button id="nok">دخول</button></div></div>
@@ -69,6 +70,7 @@ let mine=false;
 const S=o=>ws.readyState===1&&ws.send(JSON.stringify(o));
 function addMsg(c){const d=document.createElement('div');d.className='m';const b=document.createElement('b');b.textContent=c.name+': ';d.append(b,document.createTextNode(c.text));$('msgs').append(d);$('msgs').scrollTop=1e9}
 $('cf').onsubmit=e=>{e.preventDefault();if($('ci').value.trim()){S({t:'chat',name,text:$('ci').value});$('ci').value=''}};
+$('lk').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$('st').textContent='✅ تم نسخ رابط الغرفة'}catch(e){prompt('رابط الغرفة',location.href)}};
 $('tg').onclick=()=>{$('chat').classList.toggle('open');$('tg').style.background=''};
 let drawing=null;
 function pos(e){const r=ink.getBoundingClientRect();const p=pages[cur];return [Math.round((e.clientX-r.left)/r.width*p.w*10)/10,Math.round((e.clientY-r.top)/r.height*p.h*10)/10]}
