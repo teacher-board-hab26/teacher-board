@@ -1,0 +1,51 @@
+const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
+const {WebSocketServer}=require('ws');
+const PORT=process.env.PORT||3000;
+const TEACHER_KEY=process.env.TEACHER_KEY||crypto.randomBytes(6).toString('hex');
+const ROOM_HOURS=+(process.env.ROOM_HOURS||4);
+const rooms=new Map(); // token -> {expires,pages,chat,clients}
+const MIME={'.html':'text/html;charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.svg':'image/svg+xml'};
+function send(res,code,body,type='application/json'){res.writeHead(code,{'Content-Type':type,'Cache-Control':'no-store'});res.end(body)}
+function serveFile(res,f){fs.readFile(f,(e,d)=>e?send(res,404,'not found','text/plain'):send(res,200,d,MIME[path.extname(f)]||'application/octet-stream'))}
+const pdfDir=path.join(__dirname,'node_modules/pdfjs-dist/build');
+const server=http.createServer((req,res)=>{
+  const u=new URL(req.url,'http://x');
+  if(req.method==='POST'&&u.pathname==='/api/rooms'){
+    let b='';req.on('data',c=>{b+=c;if(b.length>1e4)req.destroy()});
+    req.on('end',()=>{let j={};try{j=JSON.parse(b)}catch{}
+      if(j.key!==TEACHER_KEY)return send(res,403,'{"error":"bad key"}');
+      const token=crypto.randomBytes(16).toString('base64url');
+      rooms.set(token,{expires:Date.now()+ROOM_HOURS*3600e3,pages:[{w:1000,h:700,bg:null,strokes:[]}],chat:[],clients:new Set()});
+      send(res,200,JSON.stringify({token,url:'/r/'+token,expiresInHours:ROOM_HOURS}));});
+    return;}
+  if(u.pathname.startsWith('/r/')){const r=rooms.get(u.pathname.slice(3));
+    if(!r||r.expires<Date.now())return send(res,404,'<meta charset=utf-8><body style="font-family:sans-serif;text-align:center;padding:3em">الرابط غير صالح أو انتهى<br>Invalid or expired link','text/html;charset=utf-8');
+    return serveFile(res,path.join(__dirname,'room.html'));}
+  if(u.pathname.startsWith('/pdfjs/')){const n=path.basename(u.pathname);return serveFile(res,path.join(pdfDir,n));}
+  const p=u.pathname==='/'?'/index.html':u.pathname;
+  if(!['/index.html','/manifest.webmanifest','/icon.svg'].includes(p))return send(res,404,'not found','text/plain');
+  const f=path.join(__dirname,p);
+  serveFile(res,f);
+});
+const wss=new WebSocketServer({server,maxPayload:30e6});
+wss.on('connection',(ws,req)=>{
+  const u=new URL(req.url,'http://x');const token=u.searchParams.get('room');
+  const room=rooms.get(token);
+  if(!room||room.expires<Date.now()){ws.close(4403,'denied');return}
+  room.clients.add(ws);
+  const bc=(m,except)=>{const s=JSON.stringify(m);for(const c of room.clients)if(c!==except&&c.readyState===1)c.send(s)};
+  ws.send(JSON.stringify({t:'init',pages:room.pages,chat:room.chat,expires:room.expires,n:room.clients.size}));
+  bc({t:'count',n:room.clients.size});
+  ws.on('message',d=>{let m;try{m=JSON.parse(d)}catch{return}
+    const pg=room.pages[m.page];
+    if(m.t==='stroke'&&pg){const s={c:String(m.c).slice(0,9),s:+m.s||3,e:!!m.e,p:m.p.slice(0,20000)};pg.strokes.push(s);bc({t:'stroke',page:m.page,s},ws)}
+    else if(m.t==='chat'){const c={name:String(m.name||'').slice(0,20),text:String(m.text||'').slice(0,1000),ts:Date.now()};room.chat.push(c);if(room.chat.length>500)room.chat.shift();bc({t:'chat',c})}
+    else if(m.t==='clear'&&pg){pg.strokes=[];bc({t:'clear',page:m.page})}
+    else if(m.t==='undo'&&pg){pg.strokes.pop();bc({t:'redraw',page:m.page,strokes:pg.strokes})}
+    else if(m.t==='addpages'&&Array.isArray(m.pages)&&m.pages.length<=100){const first=room.pages.length;for(const p of m.pages)room.pages.push({w:+p.w,h:+p.h,bg:p.bg,strokes:[]});bc({t:'pages',pages:room.pages.slice(first),first})}
+    else if(m.t==='addblank'){room.pages.push({w:1000,h:700,bg:null,strokes:[]});bc({t:'pages',pages:room.pages.slice(-1),first:room.pages.length-1})}
+  });
+  ws.on('close',()=>{room.clients.delete(ws);bc({t:'count',n:room.clients.size})});
+});
+setInterval(()=>{for(const [k,r] of rooms)if(r.expires<Date.now()){for(const c of r.clients)c.close(4403,'expired');rooms.delete(k)}},60000);
+server.listen(PORT,()=>console.log('Teacher key:',TEACHER_KEY,'port',PORT));
