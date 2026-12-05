@@ -16,8 +16,8 @@ const server=http.createServer((req,res)=>{
     req.on('end',()=>{let j={};try{j=JSON.parse(b)}catch{}
       if(typeof j.key!=='string'||!j.key||!KEYS.includes(j.key))return send(res,403,'{"error":"bad key"}');
       const token=crypto.randomBytes(16).toString('base64url');
-      rooms.set(token,{expires:Date.now()+ROOM_HOURS*3600e3,pages:[{w:1000,h:1414,bg:null,strokes:[]}],chat:[],clients:new Set()});
-      send(res,200,JSON.stringify({token,url:'/r/'+token,expiresInHours:ROOM_HOURS}));});
+      const owner=crypto.randomBytes(16).toString('base64url');rooms.set(token,{owner,banned:new Set(),expires:Date.now()+ROOM_HOURS*3600e3,pages:[{w:1000,h:1414,bg:null,strokes:[]}],chat:[],clients:new Set()});
+      send(res,200,JSON.stringify({token,owner,url:'/r/'+token,expiresInHours:ROOM_HOURS}));});
     return;}
   if(u.pathname==='/.well-known/assetlinks.json')return send(res,200,JSON.stringify([{relation:['delegate_permission/common.handle_all_urls'],target:{namespace:'android_app',package_name:'com.teacherboard.app',sha256_cert_fingerprints:['37:DE:36:DA:EB:E9:DE:6C:82:0C:B6:E1:14:76:04:60:91:FD:74:55:5A:4F:78:B4:B1:84:D2:B4:B4:BC:1A:44']}}]));
   if(u.pathname.startsWith('/r/')){const r=rooms.get(u.pathname.slice(3));
@@ -34,12 +34,19 @@ wss.on('connection',(ws,req)=>{
   const u=new URL(req.url,'http://x');const token=u.searchParams.get('room');
   const room=rooms.get(token);
   if(!room||room.expires<Date.now()){ws.close(4403,'denied');return}
+  const uid=String(u.searchParams.get('u')||'').slice(0,20);
+  if(room.banned.has(uid)){ws.close(4404,'kicked');return}
+  ws.uid=uid;ws.pname=String(u.searchParams.get('n')||'').slice(0,20)||'?';ws.cid=crypto.randomBytes(4).toString('hex');
+  const ot=u.searchParams.get('o');ws.owner=!!ot&&ot.length===room.owner.length&&crypto.timingSafeEqual(Buffer.from(ot),Buffer.from(room.owner));
   room.clients.add(ws);
+  const people=()=>{if(!room.clients.size)return;const m=JSON.stringify({t:'people',list:[...room.clients].map(c=>({id:c.cid,name:c.pname,owner:c.owner}))});for(const c of room.clients)if(c.owner&&c.readyState===1)c.send(m)};
   const bc=(m,except)=>{const s=JSON.stringify(m);for(const c of room.clients)if(c!==except&&c.readyState===1)c.send(s)};
-  ws.send(JSON.stringify({t:'init',pages:room.pages,chat:room.chat,expires:room.expires,n:room.clients.size}));
-  bc({t:'count',n:room.clients.size});
+  ws.send(JSON.stringify({t:'init',pages:room.pages,chat:room.chat,expires:room.expires,n:room.clients.size,owner:ws.owner,me:ws.cid}));
+  bc({t:'count',n:room.clients.size});people();
   ws.on('message',d=>{let m;try{m=JSON.parse(d)}catch{return}
     const pg=room.pages[m.page];
+    if(m.t==='end'){if(!ws.owner)return;for(const c of [...room.clients])c.close(4405,'ended');rooms.delete(token);return}
+    if(m.t==='kick'){if(!ws.owner)return;for(const c of [...room.clients])if(c.cid===m.id&&!c.owner){room.banned.add(c.uid);c.close(4404,'kicked')}return}
     if(m.t==='stroke'&&pg){const s={c:String(m.c).slice(0,9),s:+m.s||3,e:!!m.e,p:m.p.slice(0,20000),u:String(m.u||'').slice(0,20)};pg.strokes.push(s);bc({t:'stroke',page:m.page,s},ws)}
     else if(m.t==='seg'&&pg&&Array.isArray(m.p)){bc({t:'seg',page:m.page,s:{c:String(m.c).slice(0,9),s:+m.s||3,e:!!m.e,p:m.p.slice(0,2000).map(Number)}},ws)}
     else if(m.t==='chat'){const c={name:String(m.name||'').slice(0,20),text:String(m.text||'').slice(0,1000),ts:Date.now()};room.chat.push(c);if(room.chat.length>500)room.chat.shift();bc({t:'chat',c})}
@@ -48,7 +55,7 @@ wss.on('connection',(ws,req)=>{
     else if(m.t==='addpages'&&Array.isArray(m.pages)&&m.pages.length<=100){const first=room.pages.length;for(const p of m.pages)room.pages.push({w:+p.w,h:+p.h,bg:p.bg,strokes:[]});bc({t:'pages',pages:room.pages.slice(first),first})}
     else if(m.t==='addblank'){room.pages.push({w:1000,h:1414,bg:null,strokes:[]});bc({t:'pages',pages:room.pages.slice(-1),first:room.pages.length-1})}
   });
-  ws.on('close',()=>{room.clients.delete(ws);bc({t:'count',n:room.clients.size})});
+  ws.on('close',()=>{room.clients.delete(ws);bc({t:'count',n:room.clients.size});people()});
 });
 setInterval(()=>{for(const [k,r] of rooms)if(r.expires<Date.now()){for(const c of r.clients)c.close(4403,'expired');rooms.delete(k)}},60000);
 console.log('key vars:',Object.entries(process.env).filter(([k])=>/^TEACHER_KEY/.test(k)).map(([k,v])=>k+'='+v.length+(/^\w+$/.test(v)?'':'(nonword)')).join(' '));
