@@ -40,6 +40,7 @@ wss.on('connection',(ws,req)=>{
   ws.on('message',d=>{let m;try{m=JSON.parse(d)}catch{return}
     const pg=room.pages[m.page];
     if(m.t==='stroke'&&pg){const s={c:String(m.c).slice(0,9),s:+m.s||3,e:!!m.e,p:m.p.slice(0,20000)};pg.strokes.push(s);bc({t:'stroke',page:m.page,s},ws)}
+    else if(m.t==='seg'&&pg&&Array.isArray(m.p)){bc({t:'seg',page:m.page,s:{c:String(m.c).slice(0,9),s:+m.s||3,e:!!m.e,p:m.p.slice(0,2000).map(Number)}},ws)}
     else if(m.t==='chat'){const c={name:String(m.name||'').slice(0,20),text:String(m.text||'').slice(0,1000),ts:Date.now()};room.chat.push(c);if(room.chat.length>500)room.chat.shift();bc({t:'chat',c})}
     else if(m.t==='clear'&&pg){pg.strokes=[];bc({t:'clear',page:m.page})}
     else if(m.t==='undo'&&pg){pg.strokes.pop();bc({t:'redraw',page:m.page,strokes:pg.strokes})}
