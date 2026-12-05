@@ -46,6 +46,13 @@ html[data-th] .m b{color:var(--ac)}
 html[data-th] #mp{background:var(--bar)!important;color:var(--tx)}
 #st{position:fixed;bottom:4px;inset-inline-start:6px;background:#000a;color:#fff!important;border-radius:10px;padding:2px 8px;font-size:12px;z-index:8;margin:0;pointer-events:none}
 #st:empty{display:none}
+
+#mb{position:relative}#mb.dot::after{content:'';position:absolute;top:1px;inset-inline-end:1px;width:10px;height:10px;border-radius:50%;background:#ef4444;border:2px solid #fff}
+@media(min-width:701px){#mp #tg{display:none}}
+#cb{width:28px;height:28px;padding:0!important;border-radius:50%!important;border:2px solid #fff!important;outline:1px solid #94a3b8;flex:none}
+#cp{display:none;position:fixed;z-index:20;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 4px 16px #0005;padding:10px;gap:10px;flex-wrap:wrap;max-width:200px}
+#cp.open{display:flex}#cp #cols{display:flex;gap:10px;flex-wrap:wrap}#cp .sw{width:32px;height:32px}
+html[data-th] #cp{background:var(--bar)!important}
 </style><script>try{document.documentElement.dataset.th=localStorage.th||'light'}catch(e){document.documentElement.dataset.th='light'}</script></head><body><div id="app">
 <div id="bar">
 <span id="tm">⏱ 00:00</span><button id="th">🎨</button><button id="pen" class="on">✏️</button><button id="era">🧽</button>
@@ -135,11 +142,20 @@ const p=n=>String(n).padStart(2,'0');setInterval(()=>{if(!t0)return;const s=Math
 try{localStorage.removeItem('last')}catch(e){}location.replace('/')}})();
 
 (function(){const bar=$('bar'),mb=document.createElement('button'),mp=document.createElement('div');mb.id='mb';mb.textContent='⋯';mb.style.fontWeight='bold';mp.id='mp';
-const L={clr:' مسح الصفحة',exp:' تصدير',lk:' نسخ الرابط',th:' المظهر',blank:''};
-['blank','file','clr','exp','lk','th','own','lv'].forEach(id=>{let e=$(id);if(!e)return;if(id==='file')e=e.closest('label');if(L[id])e.textContent=e.textContent+L[id];mp.append(e)});
+const L={clr:' مسح الصفحة',exp:' تصدير',th:' المظهر',tg:' المحادثة',blank:''};
+['blank','clr','exp','th','tg','own','lv'].forEach(id=>{let e=$(id);if(!e)return;if(id==='file')e=e.closest('label');if(L[id])e.textContent=e.textContent+L[id];mp.append(e)});
 document.body.append($('st'));bar.append(mb);bar.append(mp);
 const fix=()=>{mp.style.top=(bar.getBoundingClientRect().bottom+2)+'px'};
 mb.onclick=e=>{e.stopPropagation();fix();mp.classList.toggle('open')};
 mp.addEventListener('click',e=>{if(e.target.closest('#lv')||e.target.closest('label')||e.target.closest('input'))return;setTimeout(()=>mp.classList.remove('open'),50)});
 document.addEventListener('click',e=>{if(!e.target.closest('#mp')&&e.target!==mb)mp.classList.remove('open')});})();
+
+(function(){const bar=$('bar'),cols=$('cols'),cb=document.createElement('button'),cp=document.createElement('div');cb.id='cb';cp.id='cp';
+const first=cols.querySelector('.sw');const sc=c=>cb.style.setProperty('background',c,'important');sc(first?first.style.background:'#111');
+cp.append(cols);document.body.append(cp);bar.insertBefore(cb,$('sz'));
+cb.onclick=e=>{e.stopPropagation();const r=bar.getBoundingClientRect();cp.style.top=(r.bottom+2)+'px';cp.style.insetInlineStart='6px';cp.classList.toggle('open')};
+cols.addEventListener('click',e=>{const s=e.target.closest('.sw');if(s){sc(s.style.background);cp.classList.remove('open')}});
+document.addEventListener('click',e=>{if(!e.target.closest('#cp')&&e.target!==cb)cp.classList.remove('open')});
+const f=document.querySelector('label.b');if(f&&f.firstChild&&f.firstChild.nodeType===3)f.firstChild.textContent='📎';
+const mb=$('mb'),tg=$('tg');const sync=()=>mb.classList.toggle('dot',!!tg.style.background);new MutationObserver(sync).observe(tg,{attributes:true,attributeFilter:['style']});})();
 </script></body></html>
