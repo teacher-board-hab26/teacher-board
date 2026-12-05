@@ -51,4 +51,5 @@ wss.on('connection',(ws,req)=>{
   ws.on('close',()=>{room.clients.delete(ws);bc({t:'count',n:room.clients.size})});
 });
 setInterval(()=>{for(const [k,r] of rooms)if(r.expires<Date.now()){for(const c of r.clients)c.close(4403,'expired');rooms.delete(k)}},60000);
+console.log('key vars:',Object.entries(process.env).filter(([k])=>/^TEACHER_KEY/.test(k)).map(([k,v])=>k+'='+v.length+(/^\w+$/.test(v)?'':'(nonword)')).join(' '));
 server.listen(PORT,()=>console.log('Teacher key:',TEACHER_KEY,'port',PORT));
