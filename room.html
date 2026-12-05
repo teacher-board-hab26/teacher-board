@@ -27,7 +27,7 @@ canvas{display:block;width:100%}#ink{position:absolute;inset:0;touch-action:none
 <button id="sz">●</button><button id="undo">↩️</button><button id="clr">🗑️</button>
 <button id="prev">▶</button><span id="pn">1/1</span><button id="next">◀</button>
 <button id="blank">＋ صفحة</button><label class="b">📎 PDF/صورة<input id="file" type="file" accept="application/pdf,image/*" hidden></label>
-<button id="exp">⬇️</button><button id="lk">🔗</button><button id="tg">💬</button><span id="st"></span></div>
+<button id="exp">⬇️</button><button id="lk">🔗</button><button id="tg">💬</button><button id="lv" style="background:#fee2e2;border-color:#fca5a5;color:#991b1b;font-weight:bold">🚪 خروج</button><span id="st"></span></div>
 <div id="main"><div id="stage"><div id="wrap"><canvas id="bg"></canvas><canvas id="ink"></canvas></div></div>
 <div id="chat"><div id="msgs"></div><form id="cf"><input id="ci" placeholder="اكتب رسالة..." autocomplete="off"><button>إرسال</button></form></div></div></div>
 <div id="nm"><div><h3>اسمك؟</h3><input id="nin" maxlength="20"><button id="nok">دخول</button></div></div>
@@ -91,4 +91,7 @@ setInterval(()=>{if(ws&&ws.readyState===1)S({t:'ping'})},240000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&name)conn()});addEventListener('online',()=>{if(name)conn()});addEventListener('pageshow',e=>{if(e.persisted&&name)conn()});
 function ask(){if(name){conn();return}$('nm').style.display='flex';$('nok').onclick=()=>{if($('nin').value.trim()){name=localStorage.nm=$('nin').value.trim();$('nm').style.display='none';conn()}}}
 addEventListener('resize',()=>pages.length&&render());ask();
+
+(function(){const b=document.getElementById('lv');let t=0,tm;b.onclick=()=>{if(!t){t=1;b.textContent='اضغط مرة ثانية للخروج';clearTimeout(tm);tm=setTimeout(()=>{t=0;b.textContent='🚪 خروج'},4000);return}
+try{localStorage.removeItem('last')}catch(e){}location.replace('/')}})();
 </script></body></html>
