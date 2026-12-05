@@ -41,7 +41,7 @@ wss.on('connection',(ws,req)=>{
   room.clients.add(ws);
   const people=()=>{if(!room.clients.size)return;const m=JSON.stringify({t:'people',list:[...room.clients].map(c=>({id:c.cid,name:c.pname,owner:c.owner}))});for(const c of room.clients)if(c.owner&&c.readyState===1)c.send(m)};
   const bc=(m,except)=>{const s=JSON.stringify(m);for(const c of room.clients)if(c!==except&&c.readyState===1)c.send(s)};
-  ws.send(JSON.stringify({t:'init',pages:room.pages,chat:room.chat,expires:room.expires,n:room.clients.size,owner:ws.owner,me:ws.cid}));
+  ws.send(JSON.stringify({t:'init',pages:room.pages,chat:room.chat,expires:room.expires,now:Date.now(),hours:ROOM_HOURS,n:room.clients.size,owner:ws.owner,me:ws.cid}));
   bc({t:'count',n:room.clients.size});people();
   ws.on('message',d=>{let m;try{m=JSON.parse(d)}catch{return}
     const pg=room.pages[m.page];
