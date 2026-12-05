@@ -1,0 +1,11 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#2563eb"><title>سبورة المدرسين</title>
+<style>body{font-family:system-ui,sans-serif;background:#f1f5f9;margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center}
+.card{background:#fff;border-radius:16px;padding:28px;width:min(92vw,380px);box-shadow:0 4px 20px #0002;text-align:center}
+input,button{font-size:18px;padding:12px;border-radius:10px;border:1px solid #cbd5e1;width:100%;box-sizing:border-box;margin-top:12px}
+button{background:#2563eb;color:#fff;border:0;font-weight:bold}#out{margin-top:14px;word-break:break-all}</style></head><body>
+<div class="card"><h2>🎨 سبورة المدرسين</h2><p>أنشئ غرفة خاصة وأرسل رابطها للمدرس فقط</p>
+<input id="key" type="password" placeholder="مفتاح المنظّم"><button id="go">إنشاء غرفة جديدة</button><div id="out"></div></div>
+<script>key.value=localStorage.k||'';go.onclick=async()=>{const r=await fetch('/api/rooms',{method:'POST',body:JSON.stringify({key:key.value})});
+if(!r.ok){out.textContent='مفتاح خاطئ';return}localStorage.k=key.value;const j=await r.json();const l=location.origin+j.url;
+out.innerHTML='<a id="lnk" href="'+j.url+'">'+l+'</a><br><small>صالح '+j.expiresInHours+' ساعات</small><button onclick="navigator.clipboard.writeText(\''+l+'\')">نسخ الرابط</button>'}</script></body></html>
