@@ -87,6 +87,7 @@ $('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('st').text
  else{const im=new Image();im.src=URL.createObjectURL(f);await im.decode();const sc=Math.min(1,1400/im.width);const c=document.createElement('canvas');c.width=im.width*sc;c.height=im.height*sc;c.getContext('2d').drawImage(im,0,0,c.width,c.height);out.push({w:1000,h:Math.round(1000*c.height/c.width),bg:c.toDataURL('image/jpeg',.8)})}
  mine=true;S({t:'addpages',pages:out})}catch(err){alert('تعذر فتح الملف')}$('st').textContent='';e.target.value=''};
 $('exp').onclick=()=>{const c=document.createElement('canvas');c.width=ink.width;c.height=ink.height;const x=c.getContext('2d');x.drawImage(bg,0,0);x.drawImage(ink,0,0);const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download='page'+(cur+1)+'.png';a.click()};
+setInterval(()=>{if(ws&&ws.readyState===1)S({t:'ping'})},240000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&name)conn()});addEventListener('online',()=>{if(name)conn()});addEventListener('pageshow',e=>{if(e.persisted&&name)conn()});
 function ask(){if(name){conn();return}$('nm').style.display='flex';$('nok').onclick=()=>{if($('nin').value.trim()){name=localStorage.nm=$('nin').value.trim();$('nm').style.display='none';conn()}}}
 addEventListener('resize',()=>pages.length&&render());ask();
