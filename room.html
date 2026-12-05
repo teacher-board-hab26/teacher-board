@@ -3,6 +3,8 @@
 <style>
 <link rel="manifest" href="/manifest.webmanifest"><title>سبورة</title>
 <style>
+<link rel="manifest" href="/manifest.webmanifest"><title>سبورة</title>
+<style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;font-family:system-ui,sans-serif;background:#e2e8f0;overscroll-behavior:none}
 #app{display:flex;flex-direction:column;height:100%}
 #bar{display:flex;gap:6px;padding:6px;background:#fff;align-items:center;flex-wrap:wrap;box-shadow:0 1px 4px #0003}
@@ -41,10 +43,11 @@ const bg=$('bg'),ink=$('ink'),bx=bg.getContext('2d'),ix=ink.getContext('2d');
 const imgs=[];
 const COLS=['#111111','#dc2626','#2563eb','#16a34a','#f59e0b'];
 COLS.forEach((c,i)=>{const b=document.createElement('button');b.className='sw'+(i?'':' on');b.style.background=c;b.onclick=()=>{color=c;erase=false;mode();document.querySelectorAll('.sw').forEach(x=>x.classList.toggle('on',x===b))};$('cols').append(b)});
-function mode(){$('pen').classList.toggle('on',!erase);$('era').classList.toggle('on',erase)}
+function mode(){$('pen').classList.toggle('on',!erase);$('era').classList.toggle('on',erase);upd()}
 $('pen').onclick=()=>{erase=false;mode()};$('era').onclick=()=>{erase=true;mode()};
-const SZ=[3,6,12];$('sz').onclick=()=>{size=SZ[(SZ.indexOf(size)+1)%3];$('sz').style.fontSize=(10+size*2)+'px'};
-function stroke(s){const p=pages[cur];const k=ink.width/p.w;ix.save();ix.globalCompositeOperation=s.e?'destination-out':'source-over';ix.strokeStyle=s.c;ix.lineWidth=s.s*(s.e?4:1)*k;ix.lineCap=ix.lineJoin='round';ix.beginPath();
+const SZ=[3,6,12],ESZ=[15,40,100];let esize=40;function upd(){$('sz').style.fontSize=erase?(10+Math.round(esize/4))+'px':(10+size*2)+'px'}
+$('sz').onclick=()=>{if(erase)esize=ESZ[(ESZ.indexOf(esize)+1)%3];else size=SZ[(SZ.indexOf(size)+1)%3];upd()};
+function stroke(s){const p=pages[cur];const k=ink.width/p.w;ix.save();ix.globalCompositeOperation=s.e?'destination-out':'source-over';ix.strokeStyle=s.c;ix.lineWidth=s.s*k;ix.lineCap=ix.lineJoin='round';ix.beginPath();
  const pt=s.p;ix.moveTo(pt[0]*k,pt[1]*k);if(pt.length===2)ix.lineTo(pt[0]*k+.1,pt[1]*k);for(let i=2;i<pt.length;i+=2)ix.lineTo(pt[i]*k,pt[i+1]*k);ix.stroke();ix.restore()}
 function render(){const p=pages[cur];if(!p)return;const sc=Math.min(2,Math.max(1,(devicePixelRatio||1)));const W=Math.round(Math.min(1400,p.w*sc*1.2));
  bg.width=ink.width=W;bg.height=ink.height=Math.round(W*p.h/p.w);bx.fillStyle='#fff';bx.fillRect(0,0,bg.width,bg.height);
@@ -69,7 +72,7 @@ $('cf').onsubmit=e=>{e.preventDefault();if($('ci').value.trim()){S({t:'chat',nam
 $('tg').onclick=()=>{$('chat').classList.toggle('open');$('tg').style.background=''};
 let drawing=null;
 function pos(e){const r=ink.getBoundingClientRect();const p=pages[cur];return [Math.round((e.clientX-r.left)/r.width*p.w*10)/10,Math.round((e.clientY-r.top)/r.height*p.h*10)/10]}
-ink.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&!e.isPrimary)return;ink.setPointerCapture(e.pointerId);drawing={c:color,s:size,e:erase,p:pos(e),sent:2,t:0};stroke(drawing)});
+ink.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&!e.isPrimary)return;ink.setPointerCapture(e.pointerId);drawing={c:color,s:erase?esize:size,e:erase,p:pos(e),sent:2,t:0};stroke(drawing)});
 ink.addEventListener('pointermove',e=>{if(!drawing)return;const q=pos(e);const pp=drawing.p;const seg={c:drawing.c,s:drawing.s,e:drawing.e,p:[pp[pp.length-2],pp[pp.length-1],...q]};stroke(seg);drawing.p.push(...q);const nw=performance.now();if(nw-drawing.t>=40){const d=drawing;S({t:'seg',page:cur,c:d.c,s:d.s,e:d.e,p:d.p.slice(Math.max(0,d.sent-2))});d.sent=d.p.length;d.t=nw}});
 const end=()=>{if(!drawing)return;const s=drawing;drawing=null;pages[cur].strokes.push(s);S({t:'stroke',page:cur,...s})};
 ink.addEventListener('pointerup',end);ink.addEventListener('pointercancel',end);
