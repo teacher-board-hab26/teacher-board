@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: teacher-board
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: node server.js
+    envVars:
+      - key: TEACHER_KEY
+        sync: false
+      - key: ROOM_HOURS
+        value: "4"
