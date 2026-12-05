@@ -7,5 +7,5 @@ button{background:#2563eb;color:#fff;border:0;font-weight:bold}#out{margin-top:1
 <div class="card"><h2>🎨 سبورة المدرسين</h2><p>أنشئ غرفة خاصة وأرسل رابطها للمدرس فقط</p>
 <input id="key" type="password" placeholder="مفتاح المنظّم"><button id="go">إنشاء غرفة جديدة</button><div id="out"></div></div>
 <script>key.value=localStorage.k||'';go.onclick=async()=>{const r=await fetch('/api/rooms',{method:'POST',body:JSON.stringify({key:key.value})});
-if(!r.ok){out.textContent='مفتاح خاطئ';return}localStorage.k=key.value;const j=await r.json();const l=location.origin+j.url;
+if(!r.ok){out.textContent='مفتاح خاطئ';return}localStorage.k=key.value;const j=await r.json();localStorage['o_'+j.token]=j.owner;const l=location.origin+j.url;
 try{await navigator.clipboard.writeText(l)}catch(e){}location.href=j.url;out.innerHTML='<a id="lnk" href="'+j.url+'">'+l+'</a><br><small>صالح '+j.expiresInHours+' ساعات</small><button onclick="navigator.clipboard.writeText(\''+l+'\')">نسخ الرابط</button>'}</script></body></html>
