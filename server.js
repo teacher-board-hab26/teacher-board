@@ -21,7 +21,7 @@ const server=http.createServer((req,res)=>{
     return;}
   if(u.pathname==='/.well-known/assetlinks.json')return send(res,200,JSON.stringify([{relation:['delegate_permission/common.handle_all_urls'],target:{namespace:'android_app',package_name:'com.teacherboard.app',sha256_cert_fingerprints:['37:DE:36:DA:EB:E9:DE:6C:82:0C:B6:E1:14:76:04:60:91:FD:74:55:5A:4F:78:B4:B1:84:D2:B4:B4:BC:1A:44']}}]));
   if(u.pathname.startsWith('/r/')){const r=rooms.get(u.pathname.slice(3));
-    if(!r||r.expires<Date.now())return send(res,404,'<meta charset=utf-8><body style="font-family:sans-serif;text-align:center;padding:3em">الرابط غير صالح أو انتهى<br>Invalid or expired link','text/html;charset=utf-8');
+    if(!r||r.expires<Date.now())return send(res,404,'<meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><body style="font-family:sans-serif;text-align:center;padding:3em">الرابط غير صالح أو انتهى<br>Invalid or expired link<br><br><a href="/" style="display:inline-block;font-size:20px;padding:14px 28px;background:#16a34a;color:#fff;border-radius:12px;text-decoration:none;font-weight:bold">الرئيسية / غرفة جديدة</a><script>setTimeout(function(){location.replace("/")},6000)</script>','text/html;charset=utf-8');
     return serveFile(res,path.join(__dirname,'room.html'));}
   if(u.pathname.startsWith('/pdfjs/')){const n=path.basename(u.pathname);return serveFile(res,path.join(pdfDir,n));}
   const p=u.pathname==='/'?'/index.html':u.pathname;
