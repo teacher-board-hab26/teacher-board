@@ -278,7 +278,7 @@ let shape=null,d=null;const NAMES={line:'خط',rect:'مربع',circle:'دائر�
 const mp=$('mp'),sb=document.createElement('button');sb.textContent='📐 أشكال هندسية';sb.className='';mp.insertBefore(sb,mp.firstChild);
 const pop=document.createElement('div');pop.id='shp';pop.style.cssText='display:none;position:fixed;top:48px;left:50%;transform:translateX(-50%);z-index:22;background:#fff;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 4px 16px #0005;padding:8px;gap:6px;flex-wrap:wrap;justify-content:center;max-width:94vw';
 document.body.append(pop);
-function pick(k){shape=k;pop.style.display='none';if(k){erase=false;mode();$('st').textContent='📐 '+NAMES[k]}else $('st').textContent='✏️ رسم حر';sb.textContent=k?'📐 '+NAMES[k]+' ✓':'📐 أشكال هندسية'}
+function pick(k){shape=k;if(!k)desel();pop.style.display='none';if(k){erase=false;mode();$('st').textContent='📐 '+NAMES[k]}else $('st').textContent='✏️ رسم حر';sb.textContent=k?'📐 '+NAMES[k]+' ✓':'📐 أشكال هندسية'}
 [['free','✏️ حر'],['line','╱ خط'],['rect','▭ مربع'],['circle','◯ دائرة'],['tri','△ مثلث'],['arrow','➜ سهم']].forEach(([k,t])=>{const b=document.createElement('button');b.textContent=t;b.style.cssText='font-size:20px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;color:#0f172a';b.onclick=e=>{e.stopPropagation();pick(k==='free'?null:k)};pop.append(b)});
 sb.addEventListener('click',e=>{e.stopPropagation();mp.classList.remove('open');pop.style.display='flex'});
 document.addEventListener('click',e=>{if(!pop.contains(e.target))pop.style.display='none'});
@@ -291,11 +291,46 @@ function pts(k,a,b){const [x0,y0]=a,[x1,y1]=b;
  if(k==='arrow'){const an=Math.atan2(y1-y0,x1-x0),h=Math.max(50,Math.min(130,Math.hypot(x1-x0,y1-y0)*.25));
   return [x0,y0,x1,y1,x1-h*Math.cos(an-.5),y1-h*Math.sin(an-.5),x1,y1,x1-h*Math.cos(an+.5),y1-h*Math.sin(an+.5)]}}
 const r1=a=>a.map(v=>Math.round(v*10)/10);
-ink.addEventListener('pointerdown',e=>{if(!shape||erase)return;e.stopImmediatePropagation();if(e.pointerType==='touch'&&!e.isPrimary)return;ink.setPointerCapture(e.pointerId);d={a:pos(e),b:pos(e),id:e.pointerId}},true);
-ink.addEventListener('pointermove',e=>{if(!d||e.pointerId!==d.id)return;e.stopImmediatePropagation();d.b=pos(e);render();stroke({c:color,s:size,e:false,p:pts(shape,d.a,d.b)})},true);
-const fin=(e,ok)=>{if(!d||e.pointerId!==d.id)return;e.stopImmediatePropagation();const a=d.a,b=d.b;d=null;if(!ok){render();return}
- if(Math.hypot(b[0]-a[0],b[1]-a[1])<8){render();return}
- const s={c:color,s:size,e:false,p:r1(pts(shape,a,b)),u:uid};pages[cur].strokes.push(s);render();S({t:'stroke',page:cur,c:s.c,s:s.s,e:false,p:s.p,u:uid})};
+const TAP=14;
+// ---- selection overlay ----
+let sel=null;const ov=document.createElement('div');ov.style.cssText='display:none;position:absolute;border:2px dashed #2563eb;z-index:6;touch-action:none;box-sizing:border-box';
+const wrapEl=$('wrap');wrapEl.append(ov);
+const body=document.createElement('div');body.style.cssText='position:absolute;inset:0;touch-action:none';ov.append(body);
+const dl=document.createElement('button');dl.textContent='🗑️';dl.style.cssText='position:absolute;top:-44px;left:0;width:38px;height:38px;border:0;border-radius:10px;background:#dc2626;color:#fff;font-size:18px;padding:0;touch-action:manipulation';ov.append(dl);
+const HS=['nw','ne','sw','se'];const hs={};
+HS.forEach(k=>{const h=document.createElement('div');h.style.cssText='position:absolute;width:30px;height:30px;touch-action:none;display:flex;align-items:center;justify-content:center;'+(k[0]==='n'?'top:-15px;':'bottom:-15px;')+(k[1]==='w'?'left:-15px;':'right:-15px;');h.innerHTML='<div style="width:14px;height:14px;background:#fff;border:2px solid #2563eb;border-radius:4px"></div>';ov.append(h);hs[k]=h});
+function getSel(){if(!sel)return null;const p=pages[sel.page];return p&&p.strokes.find(x=>x.i===sel.i&&x.sh)||null}
+function bbox(st){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let j=0;j<st.p.length;j+=2){x0=Math.min(x0,st.p[j]);x1=Math.max(x1,st.p[j]);y0=Math.min(y0,st.p[j+1]);y1=Math.max(y1,st.p[j+1])}return [x0,y0,x1,y1]}
+function selUpdate(){const st=getSel();if(!st||sel.page!==cur){ov.style.display='none';if(!st)sel=null;return}
+ const k=ink.clientWidth/pages[cur].w,[x0,y0,x1,y1]=bbox(st);const pad=st.s*k/2+4;
+ ov.style.display='block';ov.style.left=(x0*k-pad)+'px';ov.style.top=(y0*k-pad)+'px';ov.style.width=((x1-x0)*k+2*pad)+'px';ov.style.height=((y1-y0)*k+2*pad)+'px';
+ dl.style.top=(y0*k-pad<48?'auto':'-44px');dl.style.bottom=(y0*k-pad<48?'-44px':'auto')}
+const _r=render;render=function(){_r();selUpdate()};
+function select(i){sel={i,page:cur};selUpdate()}
+function desel(){sel=null;ov.style.display='none'}
+dl.addEventListener('pointerdown',e=>e.stopPropagation());
+dl.onclick=e=>{e.stopPropagation();const st=getSel();if(!st)return;const i=st.i;const p=pages[cur];p.strokes=p.strokes.filter(x=>x!==st);desel();render();S({t:'sdel',page:cur,i})};
+function gesture(el,onMove){let st0=null,o=null,id=null,sx,sy;el.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&!e.isPrimary)return;e.stopPropagation();e.preventDefault();const st=getSel();if(!st)return;id=e.pointerId;el.setPointerCapture(id);st0=st;o=st.p.slice();sx=e.clientX;sy=e.clientY});
+ el.addEventListener('pointermove',e=>{if(e.pointerId!==id||!st0)return;e.stopPropagation();const k=ink.clientWidth/pages[cur].w;st0.p=onMove(o,(e.clientX-sx)/k,(e.clientY-sy)/k);render()});
+ const up=e=>{if(e.pointerId!==id||!st0)return;e.stopPropagation();id=null;const st=st0;st0=null;st.p=r1(st.p);render();S({t:'sedit',page:cur,i:st.i,p:st.p})};
+ el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)}
+gesture(body,(o,dx,dy)=>o.map((v,j)=>v+(j%2?dy:dx)));
+HS.forEach(k=>gesture(hs[k],(o,dx,dy)=>{const b=(()=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let j=0;j<o.length;j+=2){x0=Math.min(x0,o[j]);x1=Math.max(x1,o[j]);y0=Math.min(y0,o[j+1]);y1=Math.max(y1,o[j+1])}return [x0,y0,x1,y1]})();
+ const ax=k[1]==='w'?b[2]:b[0],ay=k[0]==='n'?b[3]:b[1];const mx=k[1]==='w'?b[0]:b[2],my=k[0]==='n'?b[1]:b[3];
+ const w=mx-ax||1,h=my-ay||1;const sx=Math.max(.1,(w+dx)/w*(w<0?1:1)),sy=Math.max(.1,(h+dy)/h);
+ const fx=k[1]==='w'?(w-dx)/w:(w+dx)/w,fy=k[0]==='n'?(h-dy)/h:(h+dy)/h;
+ const SX=Math.max(.1,Math.abs(w)<1?1:fx),SY=Math.max(.1,Math.abs(h)<1?1:fy);
+ return o.map((v,j)=>j%2?ay+(v-ay)*SY:ax+(v-ax)*SX)}));
+function hit(pt,px){const k=ink.clientWidth/pages[cur].w,pad=14/k;const L=pages[cur].strokes;for(let n=L.length-1;n>=0;n--){const st=L[n];if(!st.sh)continue;const [x0,y0,x1,y1]=bbox(st);if(pt[0]>=x0-pad&&pt[0]<=x1+pad&&pt[1]>=y0-pad&&pt[1]<=y1+pad)return st}return null}
+const nid=()=>Math.random().toString(36).slice(2,10);
+let consume=null;
+ink.addEventListener('pointerdown',e=>{if(!shape||erase)return;e.stopImmediatePropagation();if(e.pointerType==='touch'&&!e.isPrimary)return;ink.setPointerCapture(e.pointerId);const pt=pos(e);
+ const h=hit(pt);if(h){select(h.i);consume=e.pointerId;d=null;return}
+ d={a:pt,b:pt,id:e.pointerId,cx:e.clientX,cy:e.clientY,far:false}},true);
+ink.addEventListener('pointermove',e=>{if(consume===e.pointerId){e.stopImmediatePropagation();return}if(!d||e.pointerId!==d.id)return;e.stopImmediatePropagation();d.b=pos(e);if(Math.hypot(e.clientX-d.cx,e.clientY-d.cy)>=TAP)d.far=true;if(d.far){render();stroke({c:color,s:size,e:false,p:pts(shape,d.a,d.b)})}},true);
+const fin=(e,ok)=>{if(consume===e.pointerId){e.stopImmediatePropagation();consume=null;return}if(!d||e.pointerId!==d.id)return;e.stopImmediatePropagation();const a=d.a,b=d.b,far=d.far;d=null;
+ if(!ok||!far){render();if(ok&&!far)desel();return}
+ const s={c:color,s:size,e:false,p:r1(pts(shape,a,b)),u:uid,i:nid(),sh:shape};pages[cur].strokes.push(s);S({t:'stroke',page:cur,c:s.c,s:s.s,e:false,p:s.p,u:uid,i:s.i,sh:shape});select(s.i);render()};
 ink.addEventListener('pointerup',e=>fin(e,true),true);ink.addEventListener('pointercancel',e=>fin(e,false),true);
 })();
 
