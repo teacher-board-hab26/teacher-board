@@ -334,4 +334,8 @@ const fin=(e,ok)=>{if(consume===e.pointerId){e.stopImmediatePropagation();consum
 ink.addEventListener('pointerup',e=>fin(e,true),true);ink.addEventListener('pointercancel',e=>fin(e,false),true);
 })();
 
+(function(){const bar=$('bar'),lk=$('lk'),clr=$('clr');if(lk&&clr)bar.insertBefore(lk,clr.nextSibling);
+ if(window.AndroidApp&&typeof AndroidApp.setPage==='function'){const pn=$('pn');['prev','pn','next'].forEach(i=>{$(i).style.setProperty('display','none','important')});
+  const push=()=>{try{AndroidApp.setPage(pn.textContent)}catch(e){}};new MutationObserver(push).observe(pn,{childList:true,characterData:true,subtree:true});push();setTimeout(push,500)}})();
+
 </script></body></html>
