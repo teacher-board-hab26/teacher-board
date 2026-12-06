@@ -61,7 +61,9 @@ wss.on('connection',(ws,req)=>{
     if(m.t==='callleave'){ws.incall=false;callst();return}
     if(m.t==='end'){if(!ws.owner)return;for(const c of [...room.clients])c.close(4405,'ended');rooms.delete(token);return}
     if(m.t==='kick'){if(!ws.owner)return;for(const c of [...room.clients])if(c.cid===m.id&&!c.owner){room.banned.add(c.uid);c.close(4404,'kicked')}return}
-    if(m.t==='stroke'&&pg){const s={c:String(m.c).slice(0,9),s:+m.s||3,e:!!m.e,p:m.p.slice(0,20000),u:String(m.u||'').slice(0,20)};pg.strokes.push(s);bc({t:'stroke',page:m.page,s},ws)}
+    if(m.t==='stroke'&&pg){const s={c:String(m.c).slice(0,9),s:+m.s||3,e:!!m.e,p:m.p.slice(0,20000),u:String(m.u||'').slice(0,20)};if(m.sh){s.sh=String(m.sh).slice(0,8);s.i=String(m.i||'').slice(0,12)}pg.strokes.push(s);bc({t:'stroke',page:m.page,s},ws)}
+    else if(m.t==='sedit'&&pg&&Array.isArray(m.p)){const st=pg.strokes.find(x=>x.sh&&x.i&&x.i===String(m.i));if(st){st.p=m.p.slice(0,20000).map(Number);bc({t:'redraw',page:m.page,strokes:pg.strokes})}}
+    else if(m.t==='sdel'&&pg){const n=pg.strokes.length;pg.strokes=pg.strokes.filter(x=>!(x.sh&&x.i&&x.i===String(m.i)));if(pg.strokes.length!==n)bc({t:'redraw',page:m.page,strokes:pg.strokes})}
     else if(m.t==='seg'&&pg&&Array.isArray(m.p)){bc({t:'seg',page:m.page,s:{c:String(m.c).slice(0,9),s:+m.s||3,e:!!m.e,p:m.p.slice(0,2000).map(Number)}},ws)}
     else if(m.t==='chat'){const c={name:String(m.name||'').slice(0,20),text:String(m.text||'').slice(0,1000),ts:Date.now()};room.chat.push(c);if(room.chat.length>500)room.chat.shift();bc({t:'chat',c})}
     else if(m.t==='clear'&&pg){pg.strokes=[];bc({t:'clear',page:m.page})}
