@@ -273,4 +273,30 @@ window.__setMe=v=>{me=v};
 addEventListener('pagehide',()=>{if(inCall)S({t:'callleave'})});
 })();
 
+(function(){
+let shape=null,d=null;const NAMES={line:'خط',rect:'مربع',circle:'دائرة',tri:'مثلث',arrow:'سهم'};
+const mp=$('mp'),sb=document.createElement('button');sb.textContent='📐 أشكال هندسية';sb.className='';mp.insertBefore(sb,mp.firstChild);
+const pop=document.createElement('div');pop.id='shp';pop.style.cssText='display:none;position:fixed;top:48px;left:50%;transform:translateX(-50%);z-index:22;background:#fff;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 4px 16px #0005;padding:8px;gap:6px;flex-wrap:wrap;justify-content:center;max-width:94vw';
+document.body.append(pop);
+function pick(k){shape=k;pop.style.display='none';if(k){erase=false;mode();$('st').textContent='📐 '+NAMES[k]}else $('st').textContent='✏️ رسم حر';sb.textContent=k?'📐 '+NAMES[k]+' ✓':'📐 أشكال هندسية'}
+[['free','✏️ حر'],['line','╱ خط'],['rect','▭ مربع'],['circle','◯ دائرة'],['tri','△ مثلث'],['arrow','➜ سهم']].forEach(([k,t])=>{const b=document.createElement('button');b.textContent=t;b.style.cssText='font-size:20px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;color:#0f172a';b.onclick=e=>{e.stopPropagation();pick(k==='free'?null:k)};pop.append(b)});
+sb.addEventListener('click',e=>{e.stopPropagation();mp.classList.remove('open');pop.style.display='flex'});
+document.addEventListener('click',e=>{if(!pop.contains(e.target))pop.style.display='none'});
+$('pen').addEventListener('click',()=>{if(shape)pick(null)});$('era').addEventListener('click',()=>{if(shape)pick(null)});
+function pts(k,a,b){const [x0,y0]=a,[x1,y1]=b;
+ if(k==='line')return [x0,y0,x1,y1];
+ if(k==='rect')return [x0,y0,x1,y0,x1,y1,x0,y1,x0,y0];
+ if(k==='tri')return [(x0+x1)/2,y0,x1,y1,x0,y1,(x0+x1)/2,y0];
+ if(k==='circle'){const r=Math.hypot(x1-x0,y1-y0),o=[];for(let i=0;i<=48;i++){const t=i/48*2*Math.PI;o.push(x0+r*Math.cos(t),y0+r*Math.sin(t))}return o}
+ if(k==='arrow'){const an=Math.atan2(y1-y0,x1-x0),h=Math.max(50,Math.min(130,Math.hypot(x1-x0,y1-y0)*.25));
+  return [x0,y0,x1,y1,x1-h*Math.cos(an-.5),y1-h*Math.sin(an-.5),x1,y1,x1-h*Math.cos(an+.5),y1-h*Math.sin(an+.5)]}}
+const r1=a=>a.map(v=>Math.round(v*10)/10);
+ink.addEventListener('pointerdown',e=>{if(!shape||erase)return;e.stopImmediatePropagation();if(e.pointerType==='touch'&&!e.isPrimary)return;ink.setPointerCapture(e.pointerId);d={a:pos(e),b:pos(e),id:e.pointerId}},true);
+ink.addEventListener('pointermove',e=>{if(!d||e.pointerId!==d.id)return;e.stopImmediatePropagation();d.b=pos(e);render();stroke({c:color,s:size,e:false,p:pts(shape,d.a,d.b)})},true);
+const fin=(e,ok)=>{if(!d||e.pointerId!==d.id)return;e.stopImmediatePropagation();const a=d.a,b=d.b;d=null;if(!ok){render();return}
+ if(Math.hypot(b[0]-a[0],b[1]-a[1])<8){render();return}
+ const s={c:color,s:size,e:false,p:r1(pts(shape,a,b)),u:uid};pages[cur].strokes.push(s);render();S({t:'stroke',page:cur,c:s.c,s:s.s,e:false,p:s.p,u:uid})};
+ink.addEventListener('pointerup',e=>fin(e,true),true);ink.addEventListener('pointercancel',e=>fin(e,false),true);
+})();
+
 </script></body></html>
