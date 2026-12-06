@@ -3,7 +3,7 @@ const {WebSocketServer}=require('ws');
 const PORT=process.env.PORT||3000;
 const TEACHER_KEY=process.env.TEACHER_KEY||crypto.randomBytes(6).toString('hex');
 const KEYS=Object.entries(process.env).filter(([k,v])=>(k==='TEACHER_KEY'||/^TEACHER_KEY_/.test(k))&&v).map(([k,v])=>v);if(!KEYS.includes(TEACHER_KEY))KEYS.push(TEACHER_KEY);
-const ROOM_HOURS=+(process.env.ROOM_HOURS||4);
+const ROOM_HOURS=24;
 const rooms=new Map(); // token -> {expires,pages,chat,clients}
 const MIME={'.html':'text/html;charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.svg':'image/svg+xml'};
 function send(res,code,body,type='application/json'){res.writeHead(code,{'Content-Type':type,'Cache-Control':'no-store'});res.end(body)}
