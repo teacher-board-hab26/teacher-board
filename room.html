@@ -335,7 +335,7 @@ ink.addEventListener('pointerup',e=>fin(e,true),true);ink.addEventListener('poin
 })();
 
 (function(){const bar=$('bar'),lk=$('lk'),clr=$('clr');if(lk&&clr)bar.insertBefore(lk,clr.nextSibling);
- if(window.AndroidApp&&typeof AndroidApp.setPage==='function'){const pn=$('pn');['prev','pn','next'].forEach(i=>{$(i).style.setProperty('display','none','important')});
+ if(window.AndroidApp&&typeof AndroidApp.setPage==='function'){const st=document.createElement('style');st.textContent='#bar{gap:3px!important;padding:4px 4px!important}#bar button,#bar label.b{flex:1 1 0!important;min-width:0;font-size:18px!important;padding:8px 2px!important;border-radius:8px!important;text-align:center;white-space:nowrap;line-height:1.2}#bar #tm{flex:none!important;font-size:12px!important;white-space:nowrap;padding:0 2px!important}#bar #blank{font-size:15px!important;letter-spacing:-2px}#bar #cb{flex:none!important;width:34px!important;height:34px!important;padding:0!important}#bar #sz{font-size:inherit}';document.head.append(st);const pn=$('pn');['prev','pn','next'].forEach(i=>{$(i).style.setProperty('display','none','important')});
   const push=()=>{try{AndroidApp.setPage(pn.textContent)}catch(e){}};new MutationObserver(push).observe(pn,{childList:true,characterData:true,subtree:true});push();setTimeout(push,500)}})();
 
 </script></body></html>
