@@ -199,22 +199,31 @@ t=0;clearTimeout(tm);cl.textContent='🗑️';cl.style.removeProperty('backgroun
 (function(){
 const MAXV=2;let inCall=false,local=null,vtrack=null,muted=false,list=[],ice=null,me=null;const pcs=new Map();
 const bar=$('bar'),cb=document.createElement('button');cb.id='callb';cb.textContent='📞';cb.title='مكالمة';bar.insertBefore(cb,bar.firstChild);
-const pan=document.createElement('div');pan.id='callp';pan.style.cssText='display:none;position:fixed;top:44px;inset-inline-start:6px;z-index:15;background:#0f172ae6;color:#fff;border-radius:12px;padding:6px;max-width:min(94vw,360px);font-size:14px';
-pan.innerHTML='<div id="cbtn" style="display:flex;gap:6px;justify-content:center"></div><div id="cvs" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;justify-content:center"></div><div id="cnm" style="text-align:center;margin-top:4px;font-size:13px"></div>';
+const pan=document.createElement('div');pan.id='callp';pan.style.cssText='display:none;position:fixed;top:48px;left:6px;z-index:15;touch-action:none;background:#0f172ae6;color:#fff;border-radius:12px;padding:6px;max-width:min(94vw,360px);font-size:14px';
+pan.innerHTML='<div id="chd" style="display:flex;justify-content:space-between;align-items:center;cursor:grab;touch-action:none;padding:2px 6px 6px;font-size:18px;user-select:none"><span>⠿ مكالمة</span><button id="cmin" style="border:0;background:#334155;color:#fff;border-radius:8px;padding:2px 12px;font-size:20px">—</button></div><div id="cbtn" style="display:flex;gap:6px;justify-content:center"></div><div id="cvs" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;justify-content:center"></div><div id="cnm" style="text-align:center;margin-top:4px;font-size:13px"></div>';
 document.body.append(pan);
+const bub=document.createElement('div');bub.id='cbub';bub.textContent='📞';bub.style.cssText='display:none;position:fixed;top:56px;left:8px;z-index:16;width:52px;height:52px;border-radius:50%;background:#16a34a;color:#fff;font-size:26px;align-items:center;justify-content:center;box-shadow:0 3px 12px #0007;touch-action:none;user-select:none';document.body.append(bub);
+let minim=false;const clamp=(el)=>{const r=el.getBoundingClientRect();if(!r.width)return;el.style.left=Math.max(0,Math.min(innerWidth-r.width,r.left))+'px';el.style.top=Math.max(0,Math.min(innerHeight-r.height,r.top))+'px'};
+function drag(el,handle,onTap){let sx,sy,ox,oy,mv=false,id=null;handle.addEventListener('pointerdown',e=>{if(e.target.closest('button')&&e.target!==handle&&handle!==el)return;id=e.pointerId;handle.setPointerCapture(id);sx=e.clientX;sy=e.clientY;{const r=el.getBoundingClientRect();ox=r.left;oy=r.top}mv=false});
+ handle.addEventListener('pointermove',e=>{if(id!==e.pointerId)return;const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.abs(dx)+Math.abs(dy)>6)mv=true;if(mv){el.style.left=(ox+dx)+'px';el.style.top=(oy+dy)+'px';clamp(el)}});
+ const up=e=>{if(id!==e.pointerId)return;id=null;if(!mv&&onTap)onTap();try{{const r=el.getBoundingClientRect();localStorage.cpos=JSON.stringify([Math.round(r.left),Math.round(r.top)])}}catch(x){}};handle.addEventListener('pointerup',up);handle.addEventListener('pointercancel',()=>{id=null})}
+function setMin(v){minim=v;if(!inCall){return}pan.style.display=v?'none':'block';bub.style.display=v?'flex':'none';
+ const el=v?bub:pan;try{const p=JSON.parse(localStorage.cpos||'null');if(p){el.style.left=p[0]+'px';el.style.top=p[1]+'px'}}catch(x){}requestAnimationFrame(()=>clamp(el))}
+drag(pan,$('chd'));drag(bub,bub,()=>setMin(false));$('cmin').onclick=()=>setMin(true);
+addEventListener('resize',()=>{clamp(pan);clamp(bub)});
 const mk=(t,f,c)=>{const b=document.createElement('button');b.textContent=t;b.style.cssText='border:0;border-radius:10px;padding:10px 14px;font-size:18px;background:'+(c||'#334155')+';color:#fff';b.onclick=f;$('cbtn').append(b);return b};
-const bm=mk('🎤',()=>{muted=!muted;if(local)local.getAudioTracks().forEach(t=>t.enabled=!muted);bm.textContent=muted?'🔇':'🎤';bm.style.background=muted?'#dc2626':'#334155'});
+const bm=mk('🎤',()=>{muted=!muted;if(local)local.getAudioTracks().forEach(t=>t.enabled=!muted);bm.textContent=muted?'🔇':'🎤';bub.textContent=muted?'🔇':'📞';bub.style.background=muted?'#dc2626':'#16a34a';bm.style.background=muted?'#dc2626':'#334155'});
 const bv=mk('📷',()=>toggleVideo());bv.textContent='📷';
 const be=mk('📵 إنهاء',()=>leave(),'#dc2626');be.style.fontSize='15px';
 const msg=t=>{$('st').textContent=t;setTimeout(()=>{if($('st').textContent===t)$('st').textContent=''},3500)};
 async function getIce(){if(ice)return ice;try{const r=await fetch('/api/ice?room='+room);ice=(await r.json()).iceServers}catch(e){ice=[{urls:'stun:stun.l.google.com:19302'}]}return ice}
-cb.onclick=()=>{if(inCall){pan.style.display=pan.style.display==='none'?'block':'none';return}join()};
+cb.onclick=()=>{if(inCall){setMin(!minim);return}join()};
 async function join(){
  if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){msg('⚠ المكالمات غير مدعومة');return}
  try{local=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}catch(e){msg('⚠ لازم تسمح باستخدام المايك');return}
- await getIce();inCall=true;muted=false;bm.textContent='🎤';bm.style.background='#334155';cb.classList.add('on');pan.style.display='block';S({t:'calljoin'});upd()}
+ await getIce();inCall=true;muted=false;bm.textContent='🎤';bm.style.background='#334155';cb.classList.add('on');setMin(false);S({t:'calljoin'});upd()}
 function leave(){inCall=false;S({t:'callleave'});for(const id of [...pcs.keys()])drop(id);if(local){local.getTracks().forEach(t=>t.stop());local=null}if(vtrack){vtrack.stop();vtrack=null}
- cb.classList.remove('on');pan.style.display='none';bv.style.background='#334155'}
+ cb.classList.remove('on');pan.style.display='none';bub.style.display='none';bv.style.background='#334155'}
 function drop(id){const p=pcs.get(id);if(!p)return;pcs.delete(id);try{p.pc.close()}catch(e){}p.el.remove();p.au.remove()}
 function peer(id){let p=pcs.get(id);if(p)return p;
  const pc=new RTCPeerConnection({iceServers:ice||[]});p={pc,polite:String(me)>String(id),making:false,ignore:false,pend:[]};
