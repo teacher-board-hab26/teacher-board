@@ -149,7 +149,7 @@ $('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('st').text
  if(files.length)askAdd(f.name,out);else doAdd(f.name,out)}catch(err){alert('تعذر فتح الملف')}$('st').textContent='';e.target.value=''};
 $('exp').onclick=()=>{const c=document.createElement('canvas');c.width=ink.width;c.height=ink.height;const x=c.getContext('2d');x.drawImage(bg,0,0);x.drawImage(ink,0,0);const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download='page'+(cur+1)+'.png';a.click()};
 setInterval(()=>{if(ws&&ws.readyState===1)S({t:'ping'})},240000);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&name)conn()});addEventListener('online',()=>{if(name)conn()});addEventListener('pageshow',e=>{if(e.persisted&&name)conn()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(name&&(!ws||ws.readyState!==1))conn();recover()}});window.__resume=()=>{if(name&&(!ws||ws.readyState!==1))conn();recover()};addEventListener('online',()=>{if(name)conn()});addEventListener('pageshow',e=>{if(e.persisted&&name)conn()});
 function ask(){if(name){conn();return}$('nm').style.display='flex';$('nok').onclick=()=>{if($('nin').value.trim()){name=localStorage.nm=$('nin').value.trim();$('nm').style.display='none';conn()}}}
 addEventListener('resize',()=>pages.length&&render());ask();
 
@@ -252,9 +252,19 @@ cb.onclick=()=>{if(inCall){setMin(!minim);return}join()};
 async function join(){
  if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){msg('⚠ المكالمات غير مدعومة');return}
  try{local=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}catch(e){msg('⚠ لازم تسمح باستخدام المايك');return}
- await getIce();inCall=true;muted=false;bm.textContent='🎤';bm.style.background='#334155';cb.classList.add('on');setMin(false);S({t:'calljoin'});upd()}
+ hookMic(local.getAudioTracks()[0]);await getIce();inCall=true;muted=false;bm.textContent='🎤';bm.style.background='#334155';cb.classList.add('on');setMin(false);S({t:'calljoin'});upd()}
 function leave(){inCall=false;S({t:'callleave'});for(const id of [...pcs.keys()])drop(id);if(local){local.getTracks().forEach(t=>t.stop());local=null}if(vtrack){vtrack.stop();vtrack=null}showPip(false);
  cb.classList.remove('on');pan.style.display='none';bub.style.display='none';bv.style.background='#334155'}
+const AUD={echoCancellation:true,noiseSuppression:true,autoGainControl:true};
+function hookMic(t){if(t)t.onended=()=>{if(inCall)recover()}}
+async function recover(){if(!inCall)return;try{
+ if(local){const t=local.getAudioTracks()[0];
+  if(!t||t.readyState==='ended'){const nt=(await navigator.mediaDevices.getUserMedia({audio:AUD})).getAudioTracks()[0];
+   for(const p of pcs.values())for(const sd of p.pc.getSenders())if(t&&sd.track===t)try{await sd.replaceTrack(nt)}catch(e){}
+   if(t)local.removeTrack(t);local.addTrack(nt);hookMic(nt)}
+  local.getAudioTracks().forEach(x=>x.enabled=!muted)}
+ for(const p of pcs.values()){p.au.play&&p.au.play().catch(()=>{});const s=p.pc.iceConnectionState;if(s==='disconnected'||s==='failed'||s==='closed'){try{p.pc.restartIce()}catch(e){}}}
+}catch(e){}}
 function drop(id){const p=pcs.get(id);if(!p)return;pcs.delete(id);try{p.pc.close()}catch(e){}p.el.remove();p.au.remove()}
 function peer(id){let p=pcs.get(id);if(p)return p;
  const pc=new RTCPeerConnection({iceServers:ice||[]});p={pc,polite:String(me)>String(id),making:false,ignore:false,pend:[]};
@@ -265,7 +275,7 @@ function peer(id){let p=pcs.get(id);if(p)return p;
   e.track.onmute=show;e.track.onunmute=show;e.track.onended=show;st.onremovetrack=show;show()};
  pc.onicecandidate=e=>{if(e.candidate)S({t:'rtc',to:id,d:{c:e.candidate}})};
  pc.onnegotiationneeded=async()=>{try{p.making=true;await pc.setLocalDescription();S({t:'rtc',to:id,d:{s:pc.localDescription}})}catch(e){}finally{p.making=false}};
- pc.oniceconnectionstatechange=()=>{if(pc.iceConnectionState==='failed'){try{pc.restartIce()}catch(e){}}};
+ pc.oniceconnectionstatechange=()=>{const st=pc.iceConnectionState;if(st==='failed'){try{pc.restartIce()}catch(e){}}else if(st==='disconnected'){setTimeout(()=>{if(pcs.get(id)===p&&pc.iceConnectionState==='disconnected'){try{pc.restartIce()}catch(e){}}},3000)}};
  pc.onconnectionstatechange=()=>upd();
  if(local)local.getTracks().forEach(t=>pc.addTrack(t,local));
  if(vtrack)pc.addTrack(vtrack,local);
