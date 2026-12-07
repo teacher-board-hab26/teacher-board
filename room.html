@@ -140,13 +140,22 @@ const end=()=>{ring.style.display='none';if(!drawing)return;const s=drawing;draw
 ink.addEventListener('pointerup',end);ink.addEventListener('pointercancel',end);
 $('undo').onclick=()=>S({t:'undo',page:cur,u:uid});$('clr').onclick=()=>S({t:'clear',page:cur});
 $('blank').onclick=()=>{mine=true;S({t:'addblank'})};
+async function imgPage(f){let src,w,h,rel=()=>{};
+ try{let b;try{b=await createImageBitmap(f)}catch(e0){b=await createImageBitmap(f,{resizeWidth:1400,resizeQuality:'medium'})}src=b;w=b.width;h=b.height;rel=()=>{try{b.close()}catch(e){}}}
+ catch(e1){const u=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error||new Error('read'));r.readAsDataURL(f)});
+  const im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=()=>no(new Error('decode'));im.src=u});src=im;w=im.naturalWidth;h=im.naturalHeight}
+ if(!w||!h)throw new Error('empty');
+ const sc=Math.min(1,1400/w);const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*sc));c.height=Math.max(1,Math.round(h*sc));
+ const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(src,0,0,c.width,c.height);rel();
+ return {w:1000,h:Math.round(1000*c.height/c.width),bg:c.toDataURL('image/jpeg',.8)}}
 $('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('st').textContent='⏳ جاري التحميل...';const out=[];
- try{if(f.type==='application/pdf'){const pdfjs=await import('/pdfjs/pdf.min.mjs');pdfjs.GlobalWorkerOptions.workerSrc='/pdfjs/pdf.worker.min.mjs';
+ try{let ispdf=f.type==='application/pdf';if(!ispdf&&(!f.type||f.type==='application/octet-stream')){try{ispdf=(await f.slice(0,5).text())==='%PDF-'}catch(x){}}
+ if(ispdf){const pdfjs=await import('/pdfjs/pdf.min.mjs');pdfjs.GlobalWorkerOptions.workerSrc='/pdfjs/pdf.worker.min.mjs';
   const doc=await pdfjs.getDocument({data:await f.arrayBuffer()}).promise;
   for(let i=1;i<=Math.min(doc.numPages,40);i++){const pg=await doc.getPage(i);const vp0=pg.getViewport({scale:1});const vp=pg.getViewport({scale:1000/vp0.width});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
    await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;out.push({w:1000,h:Math.round(1000*vp.height/vp.width),bg:c.toDataURL('image/jpeg',.75)})}}
- else{const im=new Image();im.src=URL.createObjectURL(f);await im.decode();const sc=Math.min(1,1400/im.width);const c=document.createElement('canvas');c.width=im.width*sc;c.height=im.height*sc;c.getContext('2d').drawImage(im,0,0,c.width,c.height);out.push({w:1000,h:Math.round(1000*c.height/c.width),bg:c.toDataURL('image/jpeg',.8)})}
- if(files.length)askAdd(f.name,out);else doAdd(f.name,out)}catch(err){alert('تعذر فتح الملف')}$('st').textContent='';e.target.value=''};
+ else{out.push(await imgPage(f))}
+ if(files.length)askAdd(f.name,out);else doAdd(f.name,out)}catch(err){alert('تعذر فتح الملف'+(err&&err.message?' ('+String(err.message).slice(0,50)+')':''))}$('st').textContent='';e.target.value=''};
 $('exp').onclick=()=>{const c=document.createElement('canvas');c.width=ink.width;c.height=ink.height;const x=c.getContext('2d');x.drawImage(bg,0,0);x.drawImage(ink,0,0);const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download='page'+(cur+1)+'.png';a.click()};
 setInterval(()=>{if(ws&&ws.readyState===1)S({t:'ping'})},240000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(name&&(!ws||ws.readyState!==1))conn();recover()}});window.__resume=()=>{if(name&&(!ws||ws.readyState!==1))conn();recover()};addEventListener('online',()=>{if(name)conn()});addEventListener('pageshow',e=>{if(e.persisted&&name)conn()});
