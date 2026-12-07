@@ -24,7 +24,7 @@ const server=http.createServer((req,res)=>{
     req.on('end',()=>{let j={};try{j=JSON.parse(b)}catch{}
       if(typeof j.key!=='string'||!j.key||!KEYS.includes(j.key))return send(res,403,'{"error":"bad key"}');
       const token=crypto.randomBytes(16).toString('base64url');
-      const owner=crypto.randomBytes(16).toString('base64url');rooms.set(token,{owner,banned:new Set(),expires:Date.now()+ROOM_HOURS*3600e3,pages:[{w:1000,h:2100,bg:null,strokes:[]}],chat:[],clients:new Set()});
+      const owner=crypto.randomBytes(16).toString('base64url');rooms.set(token,{owner,banned:new Set(),expires:Date.now()+ROOM_HOURS*3600e3,page:0,files:[],pages:[{w:1000,h:2100,bg:null,strokes:[]}],chat:[],clients:new Set()});
       send(res,200,JSON.stringify({token,owner,url:'/r/'+token,expiresInHours:ROOM_HOURS}));});
     return;}
   if(u.pathname==='/api/ice'){const r=rooms.get(u.searchParams.get('room'));if(!r||r.expires<Date.now())return send(res,403,'{"error":"denied"}');
@@ -51,12 +51,13 @@ wss.on('connection',(ws,req)=>{
   room.clients.add(ws);
   const people=()=>{if(!room.clients.size)return;const m=JSON.stringify({t:'people',list:[...room.clients].map(c=>({id:c.cid,name:c.pname,owner:c.owner}))});for(const c of room.clients)if(c.owner&&c.readyState===1)c.send(m)};
   const bc=(m,except)=>{const s=JSON.stringify(m);for(const c of room.clients)if(c!==except&&c.readyState===1)c.send(s)};
-  ws.send(JSON.stringify({t:'init',pages:room.pages,chat:room.chat,expires:room.expires,now:Date.now(),hours:ROOM_HOURS,n:room.clients.size,owner:ws.owner,me:ws.cid}));
+  ws.send(JSON.stringify({t:'init',pages:room.pages,chat:room.chat,expires:room.expires,now:Date.now(),hours:ROOM_HOURS,n:room.clients.size,owner:ws.owner,me:ws.cid,page:room.page||0,files:room.files}));
   const callst=()=>bc({t:'callstate',list:[...room.clients].filter(c=>c.incall).map(c=>({id:c.cid,name:c.pname}))});
   bc({t:'count',n:room.clients.size});people();callst();
   ws.on('message',d=>{let m;try{m=JSON.parse(d)}catch{return}
     const pg=room.pages[m.page];
     if(m.t==='rtc'){const to=[...room.clients].find(c=>c.cid===m.to&&c.incall);if(ws.incall&&to&&to.readyState===1&&m.d&&JSON.stringify(m.d).length<20000)to.send(JSON.stringify({t:'rtc',from:ws.cid,d:m.d}));return}
+    if(m.t==='page'){if(ws.owner&&Number.isInteger(m.page)&&m.page>=0&&m.page<room.pages.length){room.page=m.page;bc({t:'page',page:m.page},ws)}return}
     if(m.t==='calljoin'){if(ws.incall)return;const n=[...room.clients].filter(c=>c.incall).length;if(n>=6){ws.send(JSON.stringify({t:'callfull'}));return}ws.incall=true;callst();return}
     if(m.t==='callleave'){ws.incall=false;callst();return}
     if(m.t==='end'){if(!ws.owner)return;for(const c of [...room.clients])c.close(4405,'ended');rooms.delete(token);return}
@@ -68,7 +69,14 @@ wss.on('connection',(ws,req)=>{
     else if(m.t==='chat'){const c={name:String(m.name||'').slice(0,20),text:String(m.text||'').slice(0,1000),ts:Date.now()};room.chat.push(c);if(room.chat.length>500)room.chat.shift();bc({t:'chat',c})}
     else if(m.t==='clear'&&pg){pg.strokes=[];bc({t:'clear',page:m.page})}
     else if(m.t==='undo'&&pg){const i=pg.strokes.map(x=>x.u).lastIndexOf(String(m.u||'').slice(0,20));if(i>=0)pg.strokes.splice(i,1);bc({t:'redraw',page:m.page,strokes:pg.strokes})}
-    else if(m.t==='addpages'&&Array.isArray(m.pages)&&m.pages.length<=100){const first=room.pages.length;for(const p of m.pages)room.pages.push({w:+p.w,h:+p.h,bg:p.bg,strokes:[]});bc({t:'pages',pages:room.pages.slice(first),first})}
+    else if(m.t==='closefile'&&ws.owner){const i=room.files.findIndex(f=>f.id===String(m.id||''));if(i<0)return;const f=room.files[i];
+      if(f.first<0||f.first+f.count>room.pages.length||room.pages.length-f.count<1)return;
+      room.files.splice(i,1);room.pages.splice(f.first,f.count);
+      if(room.page>=f.first+f.count)room.page-=f.count;else if(room.page>=f.first)room.page=Math.min(f.first,room.pages.length-1);if(room.page<0||room.page>=room.pages.length)room.page=0;
+      for(const g of room.files)if(g.first>f.first)g.first-=f.count;
+      bc({t:'delpages',first:f.first,count:f.count});bc({t:'files',files:room.files})}
+    else if(m.t==='delpages'&&Number.isInteger(m.first)&&Number.isInteger(m.count)&&m.count>0&&m.first>=0&&m.first+m.count<=room.pages.length&&room.pages.length-m.count>=1){room.pages.splice(m.first,m.count);if(room.page>=m.first+m.count)room.page-=m.count;else if(room.page>=m.first)room.page=Math.min(m.first,room.pages.length-1);if(room.page<0||room.page>=room.pages.length)room.page=0;room.files=room.files.filter(f=>{if(f.first+f.count<=m.first)return true;if(f.first>=m.first+m.count){f.first-=m.count;return true}return false});bc({t:'delpages',first:m.first,count:m.count});bc({t:'files',files:room.files})}
+    else if(m.t==='addpages'&&Array.isArray(m.pages)&&m.pages.length<=100){const first=room.pages.length;for(const p of m.pages)room.pages.push({w:+p.w,h:+p.h,bg:p.bg,strokes:[]});if(typeof m.name==='string'&&m.name.trim()){room.files.push({id:crypto.randomBytes(4).toString('hex'),name:m.name.trim().slice(0,80),first,count:m.pages.length});bc({t:'files',files:room.files})}bc({t:'pages',pages:room.pages.slice(first),first})}
     else if(m.t==='addblank'){room.pages.push({w:1000,h:2100,bg:null,strokes:[]});bc({t:'pages',pages:room.pages.slice(-1),first:room.pages.length-1})}
   });
   ws.on('close',()=>{room.clients.delete(ws);ws.incall=false;callst();bc({t:'count',n:room.clients.size});people()});
